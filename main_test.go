@@ -66,17 +66,10 @@ func TestMain(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	v, err := coreverifier.DefaultVerifier(
-		&g.GroupPublicKey,
-		verifierKey,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	verifierServ := verifier.VerifierServer{
-		Verifier: v,
-	}
+	verifierServ := verifier.NewVerifierServer(&coreverifier.Verifier{
+		GroupPublicKey: &g.GroupPublicKey,
+		VerifyingKey:   verifierKey,
+	}, "http://localhost:1323"+gmserv.AUTH_PRECOMPUTES_PATH)
 
 	verifierServ.SetupEchoServer(e)
 

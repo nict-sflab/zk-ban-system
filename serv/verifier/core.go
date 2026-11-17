@@ -1,15 +1,20 @@
 package verifier
 
 import (
+	"sync"
+
 	coreverifier "github.com/akakou/zk-ban-system/core/verifier"
 )
 
 type VerifierServer struct {
-	Verifier *coreverifier.Verifier
+	Verifier           *coreverifier.Verifier
+	AuthPrecomputesURL string
+	mu                 sync.Mutex
 }
 
-func NewVerifierServer(verifier *coreverifier.Verifier) *VerifierServer {
+func NewVerifierServer(verifier *coreverifier.Verifier, authPrecomputesURL string) *VerifierServer {
 	return &VerifierServer{
-		Verifier: verifier,
+		Verifier:           verifier,
+		AuthPrecomputesURL: authPrecomputesURL,
 	}
 }

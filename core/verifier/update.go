@@ -1,27 +1,27 @@
 package verifier
 
 import (
+	"github.com/akakou/zk-ban/load"
 	"github.com/akakou/zk-ban/precomputes"
 )
 
-func (verifier *Verifier) Update(period int64) (*PreparedAuthSnarkVerifier, error) {
-	vk, err := precomputes.NewAuthVerificationKeyBLS12381(*verifier.VerifyingKey)
-	if err != nil {
-		return nil, err
+// Update installs the precomputed inputs published by the trusted GM.
+func (verifier *Verifier) Update(auth *PreparedAuthSnarkVerifier) (*PreparedAuthSnarkVerifier, error) {
+	prepared := *auth
+	if verifier.PreparedVerifyingKey != nil && verifier.PreparedVerifyingKey.RevocationList.KeyName == auth.RevocationList.KeyName {
+		prepared.VerifierKey = verifier.PreparedVerifyingKey.VerifierKey
+	} else {
+		nrKey, err := load.LoadGroupManagerKey(auth.RevocationList.KeyName, "non-revocation")
+		if err != nil {
+			return nil, err
+		}
+		vk, err := precomputes.NewAuthVerificationKeyBLS12381(*verifier.VerifyingKey, *nrKey)
+		if err != nil {
+			return nil, err
+		}
+		prepared.VerifierKey = vk
 	}
-
-	prepared, err := vk.PrecomputeVerify(period, verifier.GroupPublicKey)
-	if err != nil {
-		return nil, err
-	}
-
-	preparedVK := PreparedAuthSnarkVerifier{
-		VerifierKey: vk,
-		Prepared:    *prepared,
-	}
-
-	verifier.PreparedVerifyingKey = &preparedVK
-	verifier.Period = period
-
-	return &preparedVK, nil
+	verifier.PreparedVerifyingKey = &prepared
+	verifier.Period = auth.Period
+	return &prepared, nil
 }

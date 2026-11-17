@@ -44,10 +44,8 @@ func main() {
 	e.GET("/revoke", RevokeEndpoint(&gmServ))
 
 	// extension for test
-	// curl http://localhost:8080/bulk_revoke?T=30&deltaL=30000&shape_type=0
+	// curl http://localhost:8000/bulk_revoke?T=30&deltaL=30000&shape_type=0
 	e.GET("/bulk_revoke", extension.BulkRevokeEndpoint(&gmServ))
-
-	e.Static("/admin", "./static")
 
 	gmServ.SetupEchoServer(e)
 	e.Debug = true

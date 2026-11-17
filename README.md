@@ -31,7 +31,7 @@ cd ./dump/
 go run .
 ```
 
-If you want prover/verifier keys for a different revocation-list size, edit `./dump/main.go` before running the command above.
+If you want prover/verifier keys for a different revocation-list size, edit `./dump/main.go` before running the command above. After upgrading zk-BAN, regenerate keys and run `go run . import` in `./example/signer/`.
 
 #### 2. Example GM server
 
@@ -42,10 +42,10 @@ Then run:
 ```sh
 cd ./example/gm/
 go run .              # with Firebase
-go -tags debug run .  # for debug
+go run -tags debug .  # for debug
 ```
 
-This starts an admin web page at `http://localhost:8080/admin`, where you can revoke signatures.
+This starts the GM server at `http://localhost:8080/`.
 
 #### 3. Example Verifier server
 
@@ -57,6 +57,8 @@ go run .
 ```
 
 This also serves a web page at `https://localhost:8000/` for signing with the Signer app.
+
+The revocation admin page is at `http://localhost:8000/admin`. The Verifier installs precomputes returned by the GM on revocation; authentication checks only current-period revocations.
 
 ## Using the Example Signer CLI
 

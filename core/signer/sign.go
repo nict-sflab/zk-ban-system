@@ -9,8 +9,16 @@ import (
 	zkbanw "github.com/akakou/zk-ban/witness"
 )
 
-func Sign(message []byte, count int64, signer []byte, gpk []byte) ([]byte, error) {
+func Sign(message []byte, count int64, signer []byte, gpk []byte, rl []byte) ([]byte, error) {
+	var rlObj core.RevocationList
+	if err := codec.Unmarshal(rl, &rlObj); err != nil {
+		return nil, err
+	}
 	prover, err := load.LoadUserBasicKey("sign")
+	if err != nil {
+		return nil, err
+	}
+	nonRevocationProver, err := load.LoadUserKey(rlObj.KeyName, "non-revocation")
 	if err != nil {
 		return nil, err
 	}
@@ -31,8 +39,10 @@ func Sign(message []byte, count int64, signer []byte, gpk []byte) ([]byte, error
 		primitives.BigIntFromBytes(message),
 		count,
 		&signerObj,
+		*rlObj.List,
 		&zkbanw.GroupPublicKey{PublicKey: gpkObj},
 		prover,
+		nonRevocationProver,
 	)
 	if err != nil {
 		return nil, err

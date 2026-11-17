@@ -1,7 +1,7 @@
 package verifier
 
 import (
-	"github.com/akakou/zk-ban-system/utils"
+	"github.com/akakou/zk-ban-system/core"
 	"github.com/akakou/zk-ban/precomputes"
 	zkbanw "github.com/akakou/zk-ban/witness"
 	curve_bls12381 "github.com/consensys/gnark-crypto/ecc/bls12-381"
@@ -18,19 +18,19 @@ type Verifier struct {
 }
 
 type PreparedAuthSnarkVerifier struct {
-	VerifierKey *precomputes.PreparedAuthVerifyingKey[fr_bls12381.Vector, *curve_bls12381.G1Jac, *groth16_bls12381.Proof]
-	Prepared    *curve_bls12381.G1Jac
+	VerifierKey    *precomputes.PreparedAuthVerifyingKey[fr_bls12381.Vector, *curve_bls12381.G1Jac, *groth16_bls12381.Proof]
+	Prepared       precomputes.PreparedInputs[*curve_bls12381.G1Jac]
+	Period         int64
+	RevocationList core.RevocationList
 }
 
-func DefaultVerifier(gpk *zkbanw.GroupPublicKey, vk *groth16.VerifyingKey) (*Verifier, error) {
-	period := utils.Period()
-
+func DefaultVerifier(gpk *zkbanw.GroupPublicKey, vk *groth16.VerifyingKey, auth *PreparedAuthSnarkVerifier) (*Verifier, error) {
 	verifier := Verifier{
 		GroupPublicKey: gpk,
 		VerifyingKey:   vk,
 	}
 
-	_, err := verifier.Update(period)
+	_, err := verifier.Update(auth)
 	if err != nil {
 		return nil, err
 	}

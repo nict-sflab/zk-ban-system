@@ -15,7 +15,7 @@ import (
 
 type PreparedUpdateSnarkVerifier struct {
 	VerifierKey *precomputes.PreparedUpdateRequestVerifyingKey[fr_bls12381.Vector, *curve_bls12381.G1Jac, *groth16_bls12381.Proof]
-	Prepared    *curve_bls12381.G1Jac
+	Prepared    precomputes.PreparedInputs[*curve_bls12381.G1Jac]
 }
 
 var errRLTooLarge = errors.New("RL is too large")

@@ -7,6 +7,7 @@ import (
 	serv "github.com/akakou/zk-ban-system/serv/gm"
 
 	"github.com/akakou/zk-ban-system/utils"
+	"github.com/akakou/zk-ban-system/utils/codec"
 	"github.com/akakou/zk-ban/test"
 	"github.com/akakou/zk-ban/witness"
 	"github.com/labstack/echo/v4"
@@ -55,6 +56,15 @@ func BulkRevokeEndpoint[T any](gmServ *serv.GMServer[T]) func(c echo.Context) er
 				fmt.Printf("%v, %v\n", i, _j)
 			}
 		}
-		return c.String(200, "ok")
+		auth, err := gmServ.GM.PrecomputesForToday(int64(revokePeriod), true)
+		if err != nil {
+			return err
+		}
+		buf, err := codec.Marshal(auth)
+		if err != nil {
+			return err
+		}
+		c.Response().Header().Set("Cache-Control", "no-store")
+		return c.Blob(200, "application/octet-stream", buf)
 	}
 }

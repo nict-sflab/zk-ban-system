@@ -1,8 +1,6 @@
 package main
 
 import (
-	"time"
-
 	"github.com/akakou/zk-ban-system/utils"
 )
 
@@ -14,6 +12,6 @@ const DEFAULT_KEY_PATH = "../../dump"
 var KeyPath = ""
 
 func main() {
-	utils.PeriodUnit = time.Duration(time.Minute / 2)
+	utils.PeriodUnit = 120000000000
 	rootCmd.Execute()
 }

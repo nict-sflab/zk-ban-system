@@ -24,6 +24,10 @@ func RequestUpdate(rl, signer []byte, now int64, gpk []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	nonRevocationProver, err := load.LoadUserKey(rlObj.KeyName, "non-revocation")
+	if err != nil {
+		return nil, err
+	}
 
 	var signerObj zkbanw.Signer
 	err = codec.Unmarshal(signer, &signerObj)
@@ -36,7 +40,7 @@ func RequestUpdate(rl, signer []byte, now int64, gpk []byte) ([]byte, error) {
 		return nil, err
 	}
 
-	coreReq, err := zkban.RequestUpdate(now, &signerObj, *rlObj.List, gpkObj, prover)
+	coreReq, err := zkban.RequestUpdate(now, &signerObj, *rlObj.List, gpkObj, prover, nonRevocationProver)
 	if err != nil {
 		return nil, err
 	}

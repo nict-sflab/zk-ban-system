@@ -51,7 +51,11 @@ func TestAll(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	v, err := verifier.DefaultVerifier(gpk, verifierKey)
+	auth, err := g.PrecomputesForToday(period, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := verifier.DefaultVerifier(gpk, verifierKey, auth)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +92,11 @@ func TestAll(t *testing.T) {
 	}
 
 	m := []byte("test")
-	signatureBuf, err := signer.Sign(m, 1, s, gsk.Bytes())
+	authRL, err := codec.Marshal(auth.RevocationList)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signatureBuf, err := signer.Sign(m, 1, s, gpk.Bytes(), authRL)
 	if err != nil {
 		t.Fatal(err)
 	}

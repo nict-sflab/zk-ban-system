@@ -2,8 +2,8 @@ package main
 
 import (
 	"os"
-	"time"
 
+	"github.com/akakou/zk-ban-system/utils"
 	"github.com/spf13/cobra"
 )
 
@@ -65,5 +65,5 @@ func init() {
 	updateCmd.Flags().StringVar(&gmBase, "base", "http://localhost:8080", "GM's base URL")
 
 	daemonCmd.Flags().StringVar(&gmBase, "base", "http://localhost:8080", "GM's base URL")
-	daemonCmd.Flags().Int64Var(&periodLength, "period_len", int64(time.Minute/2), "Period Length")
+	daemonCmd.Flags().Int64Var(&periodLength, "period_len", int64(utils.PeriodUnit), "Period length in nanoseconds (must match GM)")
 }
