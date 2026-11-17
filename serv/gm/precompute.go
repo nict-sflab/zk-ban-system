@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/akakou/zk-ban-system/core"
-	"github.com/akakou/zk-ban-system/core/gm"
 	"github.com/akakou/zk-ban-system/utils"
 	"github.com/akakou/zk-ban-system/utils/codec"
 	"github.com/labstack/echo/v4"
@@ -46,7 +44,6 @@ func (serv *GMServer[T]) RunKeyPrecomputeDaemon() {
 		last = period
 		nextPeriod := period + 1
 
-		serv.GM.PreparedSnarkVerifiers = make(map[core.KeyIndex]*gm.PreparedUpdateSnarkVerifier)
 		err := serv.GM.ReadyUpdateVerifyKeys(PeriodRange, nextPeriod)
 		if err != nil {
 			fmt.Printf("Failed to run key precompute daemon: %v\n", err)

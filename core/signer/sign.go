@@ -18,11 +18,6 @@ func Sign(message []byte, count int64, signer []byte, gpk []byte, rl []byte) ([]
 	if err != nil {
 		return nil, err
 	}
-	nonRevocationProver, err := load.LoadUserKey(rlObj.KeyName, "non-revocation")
-	if err != nil {
-		return nil, err
-	}
-
 	signerObj := zkbanw.Signer{}
 	err = codec.Unmarshal(signer, &signerObj)
 	if err != nil {
@@ -34,15 +29,25 @@ func Sign(message []byte, count int64, signer []byte, gpk []byte, rl []byte) ([]
 	if err != nil {
 		return nil, err
 	}
+	groupKey := &zkbanw.GroupPublicKey{PublicKey: gpkObj}
+	nonRevocationProver, err := core.LoadNonRevocationProver(rlObj.KeyName, groupKey)
+	if err != nil {
+		return nil, err
+	}
+	proofs, err := zkban.ProveNonRevocations(signerObj.UserSecretKey, *rlObj.List, nonRevocationProver)
+	if err != nil {
+		return nil, err
+	}
 
 	signature, err := zkban.Sign(
 		primitives.BigIntFromBytes(message),
 		count,
 		&signerObj,
 		*rlObj.List,
-		&zkbanw.GroupPublicKey{PublicKey: gpkObj},
+		groupKey,
 		prover,
-		nonRevocationProver,
+		proofs,
+		nonRevocationProver.VerifyKey,
 	)
 	if err != nil {
 		return nil, err

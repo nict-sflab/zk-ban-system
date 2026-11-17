@@ -6,12 +6,8 @@ import (
 	corecore "github.com/akakou/zk-ban-system/core"
 	coreverifier "github.com/akakou/zk-ban-system/core/verifier"
 	"github.com/akakou/zk-ban/load"
-	"github.com/akakou/zk-ban/precomputes"
 	zkbanw "github.com/akakou/zk-ban/witness"
-	curve "github.com/consensys/gnark-crypto/ecc/bls12-381"
-	fr "github.com/consensys/gnark-crypto/ecc/bls12-381/fr"
 	"github.com/consensys/gnark/backend/groth16"
-	bls "github.com/consensys/gnark/backend/groth16/bls12-381"
 )
 
 type GroupManager[T any] struct {
@@ -22,18 +18,15 @@ type GroupManager[T any] struct {
 	VerifierKeys           corecore.SizedVerifyingKeys
 	PreparedSnarkVerifiers map[corecore.KeyIndex]*PreparedUpdateSnarkVerifier
 	DB                     *DB
+	updateMu               sync.Mutex
 	authMu                 sync.Mutex
 	authPrecomputes        *coreverifier.PreparedAuthSnarkVerifier
-	authVerifier           *precomputes.PreparedAuthVerifyingKey[fr.Vector, *curve.G1Jac, *bls.Proof]
-	authKeyName            string
+	rlMu                   sync.Mutex
+	rlVersion              uint64
+	revocationLists        map[corecore.KeyIndex]zkbanw.RevocationList
 }
 
 func Default[T any](gsk []byte, dbConfig *DBConfig) (*GroupManager[T], error) {
-	db, err := NewDB(dbConfig)
-	if err != nil {
-		return nil, err
-	}
-
 	joinVerifierKey, err := load.LoadBasicGroupManagerKey("join")
 	if err != nil {
 		return nil, err
@@ -55,10 +48,21 @@ func Default[T any](gsk []byte, dbConfig *DBConfig) (*GroupManager[T], error) {
 	}
 
 	gpk := gskw.Public()
+	groupKey := &zkbanw.GroupPublicKey{PublicKey: gpk}
+	for _, key := range updateVerifierKeys {
+		key.NonRevocationKey, err = corecore.LoadNonRevocationKey(key.Name, groupKey)
+		if err != nil {
+			return nil, err
+		}
+	}
+	db, err := NewDB(dbConfig)
+	if err != nil {
+		return nil, err
+	}
 
 	g := GroupManager[T]{
-		GroupSecretKey:         zkbanw.GroupSecretKey{gskw},
-		GroupPublicKey:         zkbanw.GroupPublicKey{gpk},
+		GroupSecretKey:         *gskw,
+		GroupPublicKey:         *groupKey,
 		JoinVerifyKey:          joinVerifierKey,
 		AuthVerifyKey:          authVerifyKey,
 		VerifierKeys:           updateVerifierKeys,

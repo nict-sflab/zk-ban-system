@@ -1,12 +1,17 @@
 package gm
 
 import (
+	"slices"
+
 	corecore "github.com/akakou/zk-ban-system/core"
 	coreverifier "github.com/akakou/zk-ban-system/core/verifier"
 	"github.com/akakou/zk-ban/precomputes"
+	zkbanw "github.com/akakou/zk-ban/witness"
 )
 
 func (gm *GroupManager[T]) ReadyUpdateVerifyKey(index corecore.KeyIndex) (*PreparedUpdateSnarkVerifier, error) {
+	gm.updateMu.Lock()
+	defer gm.updateMu.Unlock()
 	before := index.Second
 	after := index.First
 
@@ -15,7 +20,15 @@ func (gm *GroupManager[T]) ReadyUpdateVerifyKey(index corecore.KeyIndex) (*Prepa
 		return nil, err
 	}
 
-	vk, err := precomputes.NewUpdateVerificationKeyBLS12381(*v.VerifyKey, *v.NonRevocationVerifyKey)
+	cached := gm.PreparedSnarkVerifiers[index]
+	if cached != nil && cached.RevocationList.KeyName == rl.KeyName &&
+		slices.EqualFunc(cached.RevocationList.List.Entries, rl.List.Entries, func(a, b zkbanw.RevocationEntry) bool {
+			return a.Version == b.Version && a.Period.Cmp(&b.Period.Int) == 0
+		}) {
+		return cached, nil
+	}
+
+	vk, err := precomputes.NewUpdateVerificationKeyBLS12381(*v.VerifyKey, v.NonRevocationKey)
 	if err != nil {
 		return nil, err
 	}
@@ -26,8 +39,9 @@ func (gm *GroupManager[T]) ReadyUpdateVerifyKey(index corecore.KeyIndex) (*Prepa
 	}
 
 	verifier := PreparedUpdateSnarkVerifier{
-		VerifierKey: vk,
-		Prepared:    *prepared,
+		VerifierKey:    vk,
+		Prepared:       *prepared,
+		RevocationList: *rl,
 	}
 
 	gm.PreparedSnarkVerifiers[index] = &verifier
@@ -36,6 +50,9 @@ func (gm *GroupManager[T]) ReadyUpdateVerifyKey(index corecore.KeyIndex) (*Prepa
 }
 
 func (gm *GroupManager[T]) ReadyUpdateVerifyKeys(periodRange, after int64) error {
+	gm.updateMu.Lock()
+	gm.PreparedSnarkVerifiers = make(map[corecore.KeyIndex]*PreparedUpdateSnarkVerifier)
+	gm.updateMu.Unlock()
 	before := after - periodRange
 
 	for i := before; i < after; i++ {
@@ -64,28 +81,14 @@ func (gm *GroupManager[T]) PrecomputesForToday(period int64, refresh bool) (*cor
 	// A failed rebuild must not leave the old revocation context available.
 	gm.authPrecomputes = nil
 
-	rl, v, err := gm.QueryRL(period, period+1)
+	rl, _, err := gm.QueryRL(period, period+1)
 	if err != nil {
 		return nil, err
 	}
-	if gm.authVerifier == nil || gm.authKeyName != v.Name {
-		vk, err := precomputes.NewAuthVerificationKeyBLS12381(*gm.AuthVerifyKey, *v.NonRevocationVerifyKey)
-		if err != nil {
-			return nil, err
-		}
-		gm.authVerifier = vk
-		gm.authKeyName = v.Name
-	}
-	prepared, err := gm.authVerifier.PrecomputeVerify(period, *rl.List, &gm.GroupPublicKey)
-	if err != nil {
-		return nil, err
-	}
-	// The receiving Verifier prepares its own verification key; only the
-	// inputs and their context are published by the GM.
+	// The receiving Verifier reconstructs LinkG16's private prepared inputs.
 	gm.authPrecomputes = &coreverifier.PreparedAuthSnarkVerifier{
 		Period:         period,
 		RevocationList: *rl,
-		Prepared:       *prepared,
 	}
 	return gm.authPrecomputes, nil
 }

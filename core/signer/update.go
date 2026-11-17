@@ -3,13 +3,10 @@ package signer
 import (
 	zkban "github.com/akakou/zk-ban"
 	"github.com/akakou/zk-ban-system/core"
-	"github.com/akakou/zk-ban-system/utils"
 	"github.com/akakou/zk-ban-system/utils/codec"
 	"github.com/akakou/zk-ban/load"
 	"github.com/akakou/zk-ban/primitives"
-	"github.com/akakou/zk-ban/snark"
 	zkbanw "github.com/akakou/zk-ban/witness"
-	"github.com/consensys/gnark/backend/groth16"
 )
 
 func RequestUpdate(rl, signer []byte, now int64, gpk []byte) ([]byte, error) {
@@ -18,17 +15,10 @@ func RequestUpdate(rl, signer []byte, now int64, gpk []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	// fmt.Println("rl: %v\n", (*rlObj.List)[29].Nyms)
-
 	prover, err := load.LoadUserKey(rlObj.KeyName, "update")
 	if err != nil {
 		return nil, err
 	}
-	nonRevocationProver, err := load.LoadUserKey(rlObj.KeyName, "non-revocation")
-	if err != nil {
-		return nil, err
-	}
-
 	var signerObj zkbanw.Signer
 	err = codec.Unmarshal(signer, &signerObj)
 	if err != nil {
@@ -40,7 +30,15 @@ func RequestUpdate(rl, signer []byte, now int64, gpk []byte) ([]byte, error) {
 		return nil, err
 	}
 
-	coreReq, err := zkban.RequestUpdate(now, &signerObj, *rlObj.List, gpkObj, prover, nonRevocationProver)
+	nonRevocationProver, err := core.LoadNonRevocationProver(rlObj.KeyName, gpkObj)
+	if err != nil {
+		return nil, err
+	}
+	proofs, err := zkban.ProveNonRevocations(signerObj.UserSecretKey, *rlObj.List, nonRevocationProver)
+	if err != nil {
+		return nil, err
+	}
+	coreReq, err := zkban.RequestUpdate(now, &signerObj, *rlObj.List, gpkObj, prover, proofs, nonRevocationProver.VerifyKey)
 	if err != nil {
 		return nil, err
 	}
@@ -65,8 +63,7 @@ func RequestCheckUpdateIsExist(signer []byte, now int64) ([]byte, error) {
 		return nil, err
 	}
 
-	nextPeriod := utils.Period()
-	nextPublicKey, err := signerObj.UserSecretKey.PublicKey(nextPeriod)
+	nextPublicKey, err := signerObj.UserSecretKey.PublicKey(now)
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +75,6 @@ func RequestCheckUpdateIsExist(signer []byte, now int64) ([]byte, error) {
 			UpdateTicket: &zkbanw.OneTimeTicket{
 				Number: primitives.NewBigInt(0),
 			},
-			Proof: groth16.NewProof(snark.EcCurve),
 		},
 	}
 

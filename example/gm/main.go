@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"os"
 
 	"github.com/akakou/zk-ban-system/core/gm"
 	core "github.com/akakou/zk-ban-system/core/gm"
@@ -21,7 +22,11 @@ func main() {
 	serv.PeriodRange = 10
 	fmt.Printf("unit: %v\n", int64(utils.PeriodUnit))
 
-	gsk, _, err := witness.RandomGroupKeyPair()
+	key, err := os.ReadFile("../../dump/group-secret.key")
+	if err != nil {
+		log.Fatal("read GM secret key (run go run . in dump first): ", err)
+	}
+	gsk, err := witness.GroupSecretKeyFromBytes(key)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -44,7 +49,7 @@ func main() {
 	e.GET("/revoke", RevokeEndpoint(&gmServ))
 
 	// extension for test
-	// curl http://localhost:8000/bulk_revoke?T=30&deltaL=30000&shape_type=0
+	// curl 'http://localhost:8000/bulk_revoke?T=30&deltaL=30000'
 	e.GET("/bulk_revoke", extension.BulkRevokeEndpoint(&gmServ))
 
 	gmServ.SetupEchoServer(e)

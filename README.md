@@ -5,9 +5,11 @@ This repository includes example **GM** (Group Manager) and **Verifier** servers
 
 ## Dependencies
 
-- Go
+- Go 1.26.8 or later
 - GCC
 - Nix (optional)
+
+The local module replacements expect `zk-ban` and `linkg16` alongside this repository.
 
 ## Running the Example Servers
 
@@ -31,7 +33,9 @@ cd ./dump/
 go run .
 ```
 
-If you want prover/verifier keys for a different revocation-list size, edit `./dump/main.go` before running the command above. After upgrading zk-BAN, regenerate keys and run `go run . import` in `./example/signer/`.
+This creates `dump/group-secret.key` if absent and reuses it on subsequent runs. The example GM loads this same secret key: the non-revocation circuit is bound to its public key. Keep the secret key private; distribute only the circuit files, prover/verifier keys, metadata, and `.bin.gpk` files to signers and verifiers.
+
+The metadata now records the maximum number of periods and sessions, rather than a pseudonym count per period. Configure these in `zk-ban/core/params.go` before generating keys. After upgrading zk-ban, regenerate keys and run `go run . import` in `./example/signer/`. Keys and signer state from the previous protocol require fresh setup and registration.
 
 #### 2. Example GM server
 
@@ -58,7 +62,7 @@ go run .
 
 This also serves a web page at `https://localhost:8000/` for signing with the Signer app.
 
-The revocation admin page is at `http://localhost:8000/admin`. The Verifier installs precomputes returned by the GM on revocation; authentication checks only current-period revocations.
+The revocation admin page is at `http://localhost:8000/admin`. On revocation, the Verifier installs the GM's versioned, signed accumulator list and reconstructs its LinkG16 verification inputs; authentication checks only current-period revocations. Non-revocation proofs are generated for each listed period before signing or updating credentials.
 
 ## Using the Example Signer CLI
 
