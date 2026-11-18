@@ -41,12 +41,15 @@ func init() {
 	// Cobra also supports local flags, which will only run
 	// when this action is called directly.
 	rootCmd.AddCommand(importCmd)
+	rootCmd.AddCommand(downloadCmd)
 	rootCmd.AddCommand(joinCmd)
 	rootCmd.AddCommand(signCmd)
 	rootCmd.AddCommand(updateCmd)
 	rootCmd.AddCommand(daemonCmd)
 
 	importCmd.Flags().StringVar(&KeyPath, "keyPath", DEFAULT_KEY_PATH, "Path of proving keys in zk-SNAKR")
+	downloadCmd.Flags().StringVar(&KeyPath, "keyPath", DEFAULT_KEY_PATH, "Directory to save proving keys")
+	downloadCmd.Flags().StringVar(&gmBase, "base", "http://localhost:8080", "GM's base URL")
 	joinCmd.Flags().StringVar(&KeyPath, "keyPath", DEFAULT_KEY_PATH, "Path of proving keys in zk-SNAKR")
 	signCmd.Flags().StringVar(&KeyPath, "keyPath", DEFAULT_KEY_PATH, "Path of proving keys in zk-SNAKR")
 	updateCmd.Flags().StringVar(&KeyPath, "keyPath", DEFAULT_KEY_PATH, "Path of proving keys in zk-SNAKR")

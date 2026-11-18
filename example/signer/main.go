@@ -13,5 +13,5 @@ var KeyPath = ""
 
 func main() {
 	utils.PeriodUnit = 120000000000
-	rootCmd.Execute()
+	Execute()
 }
