@@ -29,9 +29,16 @@ func update() error {
 		return err
 	}
 
-	res, err := signer.RequestUpdate(config, rl, gpk, gmBase+gm.UPDATE_CREDENTIAL_PATH)
+	state, err := readSyncState()
 	if err != nil {
 		return err
+	}
+	res, updateErr := signer.RequestUpdate(config, rl, gpk, gmBase+gm.UPDATE_CREDENTIAL_PATH, state)
+	if err := writeSyncState(state); err != nil {
+		return err
+	}
+	if updateErr != nil {
+		return updateErr
 	}
 
 	err = writeFile(res, SIGNER_PATH)

@@ -2,8 +2,8 @@ package main
 
 import (
 	"os"
+	"time"
 
-	"github.com/akakou/zk-ban-system/utils"
 	"github.com/spf13/cobra"
 )
 
@@ -45,6 +45,7 @@ func init() {
 	rootCmd.AddCommand(joinCmd)
 	rootCmd.AddCommand(signCmd)
 	rootCmd.AddCommand(updateCmd)
+	rootCmd.AddCommand(syncCmd)
 	rootCmd.AddCommand(daemonCmd)
 
 	importCmd.Flags().StringVar(&KeyPath, "keyPath", DEFAULT_KEY_PATH, "Path of proving keys in zk-SNAKR")
@@ -53,6 +54,7 @@ func init() {
 	joinCmd.Flags().StringVar(&KeyPath, "keyPath", DEFAULT_KEY_PATH, "Path of proving keys in zk-SNAKR")
 	signCmd.Flags().StringVar(&KeyPath, "keyPath", DEFAULT_KEY_PATH, "Path of proving keys in zk-SNAKR")
 	updateCmd.Flags().StringVar(&KeyPath, "keyPath", DEFAULT_KEY_PATH, "Path of proving keys in zk-SNAKR")
+	syncCmd.Flags().StringVar(&KeyPath, "keyPath", DEFAULT_KEY_PATH, "Path of proving keys in zk-SNAKR")
 	daemonCmd.Flags().StringVar(&KeyPath, "keyPath", DEFAULT_KEY_PATH, "Path of proving keys in zk-SNAKR")
 
 	joinCmd.Flags().StringVar(&idToken, "token", "", "ID Token of Firebase")
@@ -66,7 +68,11 @@ func init() {
 	signCmd.MarkFlagRequired("count")
 
 	updateCmd.Flags().StringVar(&gmBase, "base", "http://localhost:8080", "GM's base URL")
+	syncCmd.Flags().StringVar(&gmBase, "base", "http://localhost:8080", "GM's base URL")
+	syncCmd.Flags().StringVar(&verifierURL, "url", "http://localhost:8000/verify", "Verifier's URL")
 
 	daemonCmd.Flags().StringVar(&gmBase, "base", "http://localhost:8080", "GM's base URL")
-	daemonCmd.Flags().Int64Var(&periodLength, "period_len", int64(utils.PeriodUnit), "Period length in nanoseconds (must match GM)")
+	daemonCmd.Flags().Int64Var(&periodLength, "period_len", int64(DEFAULT_PERIOD_LENGTH), "Period length in nanoseconds (must match GM)")
+	daemonCmd.Flags().StringVar(&verifierURL, "url", "http://localhost:8000/verify", "Verifier's URL")
+	daemonCmd.Flags().DurationVar(&syncInterval, "sync_interval", 10*time.Second, "Interval between non-revocation proof syncs")
 }

@@ -37,5 +37,6 @@ dump/*.meta.json
 dump/*.bin.gpk
 dump/*.key
 example/signer/signer.gob
+example/signer/sync.gob
 example/signer/keys/
 dump/dump

@@ -9,7 +9,7 @@ import (
 	"github.com/akakou/zk-ban-system/serv/verifier"
 )
 
-func Sign(message []byte, count int64, signer, gpk []byte, url string) ([]byte, error) {
+func Sign(message []byte, count int64, signer, gpk []byte, url string, cache ...*coresigner.SyncState) ([]byte, error) {
 	parsed, err := neturl.Parse(url)
 	if err != nil {
 		return nil, err
@@ -19,7 +19,7 @@ func Sign(message []byte, count int64, signer, gpk []byte, url string) ([]byte, 
 	if err != nil {
 		return nil, err
 	}
-	signature, err := coresigner.Sign(message, count, signer, gpk, rl)
+	signature, err := coresigner.Sign(message, count, signer, gpk, rl, cache...)
 	if err != nil {
 		return nil, err
 	}

@@ -9,7 +9,7 @@ import (
 	zkbanw "github.com/akakou/zk-ban/witness"
 )
 
-func Sign(message []byte, count int64, signer []byte, gpk []byte, rl []byte) ([]byte, error) {
+func Sign(message []byte, count int64, signer []byte, gpk []byte, rl []byte, cache ...*SyncState) ([]byte, error) {
 	var rlObj zkbanw.RevocationList
 	if err := codec.Unmarshal(rl, &rlObj); err != nil {
 		return nil, err
@@ -24,17 +24,19 @@ func Sign(message []byte, count int64, signer []byte, gpk []byte, rl []byte) ([]
 		return nil, err
 	}
 
-	_, gpkObj, _ := zkbanw.RandomGroupKeyPair()
-	_, err = gpkObj.SetBytes(gpk)
+	groupKey, err := zkbanw.GroupPublicKeyFromBytes(gpk)
 	if err != nil {
 		return nil, err
 	}
-	groupKey := &zkbanw.GroupPublicKey{PublicKey: gpkObj}
-	nonRevocationProver, err := core.LoadNonRevocationProver(groupKey)
+	nonRevocationKey, err := core.LoadNonRevocationKey(groupKey)
 	if err != nil {
 		return nil, err
 	}
-	proofs, err := zkban.ProveNonRevocations(signerObj.UserSecretKey, rlObj, nonRevocationProver)
+	var state *SyncState
+	if len(cache) > 0 {
+		state = cache[0]
+	}
+	proofs, err := state.nonRevocationProofs(&signerObj, groupKey, rlObj, nonRevocationKey)
 	if err != nil {
 		return nil, err
 	}
@@ -47,7 +49,7 @@ func Sign(message []byte, count int64, signer []byte, gpk []byte, rl []byte) ([]
 		groupKey,
 		prover,
 		proofs,
-		nonRevocationProver.VerifyKey,
+		nonRevocationKey,
 	)
 	if err != nil {
 		return nil, err

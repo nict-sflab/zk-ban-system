@@ -9,7 +9,7 @@ import (
 	zkbanw "github.com/akakou/zk-ban/witness"
 )
 
-func RequestUpdate(rl, signer []byte, now int64, gpk []byte) ([]byte, error) {
+func RequestUpdate(rl, signer []byte, now int64, gpk []byte, cache ...*SyncState) ([]byte, error) {
 	var rlObj zkbanw.RevocationList
 	err := codec.Unmarshal(rl, &rlObj)
 	if err != nil {
@@ -30,15 +30,19 @@ func RequestUpdate(rl, signer []byte, now int64, gpk []byte) ([]byte, error) {
 		return nil, err
 	}
 
-	nonRevocationProver, err := core.LoadNonRevocationProver(gpkObj)
+	nonRevocationKey, err := core.LoadNonRevocationKey(gpkObj)
 	if err != nil {
 		return nil, err
 	}
-	proofs, err := zkban.ProveNonRevocations(signerObj.UserSecretKey, rlObj, nonRevocationProver)
+	var state *SyncState
+	if len(cache) > 0 {
+		state = cache[0]
+	}
+	proofs, err := state.nonRevocationProofs(&signerObj, gpkObj, rlObj, nonRevocationKey)
 	if err != nil {
 		return nil, err
 	}
-	coreReq, err := zkban.RequestUpdate(now, &signerObj, rlObj, gpkObj, prover, proofs, nonRevocationProver.VerifyKey)
+	coreReq, err := zkban.RequestUpdate(now, &signerObj, rlObj, gpkObj, prover, proofs, nonRevocationKey)
 	if err != nil {
 		return nil, err
 	}
