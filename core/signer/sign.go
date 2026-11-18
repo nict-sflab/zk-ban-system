@@ -10,7 +10,7 @@ import (
 )
 
 func Sign(message []byte, count int64, signer []byte, gpk []byte, rl []byte) ([]byte, error) {
-	var rlObj core.RevocationList
+	var rlObj zkbanw.RevocationList
 	if err := codec.Unmarshal(rl, &rlObj); err != nil {
 		return nil, err
 	}
@@ -30,11 +30,11 @@ func Sign(message []byte, count int64, signer []byte, gpk []byte, rl []byte) ([]
 		return nil, err
 	}
 	groupKey := &zkbanw.GroupPublicKey{PublicKey: gpkObj}
-	nonRevocationProver, err := core.LoadNonRevocationProver(rlObj.KeyName, groupKey)
+	nonRevocationProver, err := core.LoadNonRevocationProver(groupKey)
 	if err != nil {
 		return nil, err
 	}
-	proofs, err := zkban.ProveNonRevocations(signerObj.UserSecretKey, *rlObj.List, nonRevocationProver)
+	proofs, err := zkban.ProveNonRevocations(signerObj.UserSecretKey, rlObj, nonRevocationProver)
 	if err != nil {
 		return nil, err
 	}
@@ -43,7 +43,7 @@ func Sign(message []byte, count int64, signer []byte, gpk []byte, rl []byte) ([]
 		primitives.BigIntFromBytes(message),
 		count,
 		&signerObj,
-		*rlObj.List,
+		rlObj,
 		groupKey,
 		prover,
 		proofs,

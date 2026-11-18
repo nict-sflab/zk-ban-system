@@ -50,7 +50,7 @@ func (gm *GroupManager[T]) UpdateCredential(req *core.UpdateRequest, after int64
 		return "", err
 	}
 
-	err = verifier.VerifierKey.VerifyPrepared(verifier.Prepared, req.UpdateRequest)
+	err = gm.UpdateVerifyKey.VerifyPrepared(verifier.Prepared, req.UpdateRequest)
 	if err != nil {
 		return "", err
 	}

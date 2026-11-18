@@ -10,28 +10,27 @@ import (
 // Update prepares the context published by the trusted GM. LinkG16's prepared
 // inputs contain private fields and must be reconstructed by each verifier.
 func (verifier *Verifier) Update(auth *PreparedAuthSnarkVerifier) (*PreparedAuthSnarkVerifier, error) {
-	if auth == nil || auth.RevocationList.List == nil {
+	if auth == nil || len(auth.RevocationList.Entries) == 0 {
 		return nil, fmt.Errorf("missing authentication revocation list")
 	}
-	prepared := *auth
-	if verifier.PreparedVerifyingKey != nil && verifier.PreparedVerifyingKey.RevocationList.KeyName == auth.RevocationList.KeyName {
-		prepared.verifierKey = verifier.PreparedVerifyingKey.verifierKey
-	} else {
-		nrKey, err := core.LoadNonRevocationKey(auth.RevocationList.KeyName, verifier.GroupPublicKey)
+	vk := verifier.verifierKey
+	if vk == nil {
+		nrKey, err := core.LoadNonRevocationKey(verifier.GroupPublicKey)
 		if err != nil {
 			return nil, err
 		}
-		vk, err := precomputes.NewAuthVerificationKeyBLS12381(*verifier.VerifyingKey, nrKey)
+		vk, err = precomputes.NewAuthVerificationKeyBLS12381(*verifier.VerifyingKey, nrKey)
 		if err != nil {
 			return nil, err
 		}
-		prepared.verifierKey = vk
 	}
-	inputs, err := prepared.verifierKey.PrecomputeVerify(auth.Period, *auth.RevocationList.List, verifier.GroupPublicKey)
+	inputs, err := vk.PrecomputeVerify(auth.Period, auth.RevocationList, verifier.GroupPublicKey)
 	if err != nil {
 		return nil, err
 	}
+	prepared := *auth
 	prepared.prepared = *inputs
+	verifier.verifierKey = vk
 	verifier.PreparedVerifyingKey = &prepared
 	verifier.Period = auth.Period
 	return &prepared, nil

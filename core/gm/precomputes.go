@@ -5,7 +5,6 @@ import (
 
 	corecore "github.com/akakou/zk-ban-system/core"
 	coreverifier "github.com/akakou/zk-ban-system/core/verifier"
-	"github.com/akakou/zk-ban/precomputes"
 	zkbanw "github.com/akakou/zk-ban/witness"
 )
 
@@ -15,31 +14,24 @@ func (gm *GroupManager[T]) ReadyUpdateVerifyKey(index corecore.KeyIndex) (*Prepa
 	before := index.Second
 	after := index.First
 
-	rl, v, err := gm.QueryRL(before, after)
+	rl, err := gm.QueryRL(before, after)
 	if err != nil {
 		return nil, err
 	}
 
 	cached := gm.PreparedSnarkVerifiers[index]
-	if cached != nil && cached.RevocationList.KeyName == rl.KeyName &&
-		slices.EqualFunc(cached.RevocationList.List.Entries, rl.List.Entries, func(a, b zkbanw.RevocationEntry) bool {
-			return a.Version == b.Version && a.Period.Cmp(&b.Period.Int) == 0
-		}) {
+	if cached != nil && slices.EqualFunc(cached.RevocationList.Entries, rl.Entries, func(a, b zkbanw.RevocationEntry) bool {
+		return a.Version == b.Version && a.Period.Cmp(&b.Period.Int) == 0
+	}) {
 		return cached, nil
 	}
 
-	vk, err := precomputes.NewUpdateVerificationKeyBLS12381(*v.VerifyKey, v.NonRevocationKey)
-	if err != nil {
-		return nil, err
-	}
-
-	prepared, err := vk.PrecomputeVerify(after, before, *rl.List, &gm.GroupPublicKey)
+	prepared, err := gm.UpdateVerifyKey.PrecomputeVerify(after, before, *rl, &gm.GroupPublicKey)
 	if err != nil {
 		return nil, err
 	}
 
 	verifier := PreparedUpdateSnarkVerifier{
-		VerifierKey:    vk,
 		Prepared:       *prepared,
 		RevocationList: *rl,
 	}
@@ -81,7 +73,7 @@ func (gm *GroupManager[T]) PrecomputesForToday(period int64, refresh bool) (*cor
 	// A failed rebuild must not leave the old revocation context available.
 	gm.authPrecomputes = nil
 
-	rl, _, err := gm.QueryRL(period, period+1)
+	rl, err := gm.QueryRL(period, period+1)
 	if err != nil {
 		return nil, err
 	}

@@ -1,7 +1,6 @@
 package verifier
 
 import (
-	"github.com/akakou/zk-ban-system/core"
 	"github.com/akakou/zk-ban/precomputes"
 	zkbanw "github.com/akakou/zk-ban/witness"
 	"github.com/consensys/gnark/backend/groth16"
@@ -12,12 +11,12 @@ type Verifier struct {
 	VerifyingKey         *groth16.VerifyingKey
 	PreparedVerifyingKey *PreparedAuthSnarkVerifier
 	Period               int64
+	verifierKey          *precomputes.PreparedAuthVerifyingKey
 }
 
 type PreparedAuthSnarkVerifier struct {
 	Period         int64
-	RevocationList core.RevocationList
-	verifierKey    *precomputes.PreparedAuthVerifyingKey
+	RevocationList zkbanw.RevocationList
 	prepared       precomputes.PreparedInputs
 }
 

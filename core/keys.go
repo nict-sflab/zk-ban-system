@@ -11,34 +11,30 @@ import (
 	"github.com/akakou/zk-ban/load"
 	"github.com/akakou/zk-ban/snark"
 	"github.com/akakou/zk-ban/witness"
-	"github.com/consensys/gnark/backend/groth16"
 )
 
 type KeyIndex struct {
 	First, Second int64
 }
 
-type ProvingKeys []*snark.SnarkProver
+const UpdateKeyName = "sample"
 
-type VerifyingKeys []*groth16.VerifyingKey
-type SizedVerifyingKeys []*snark.SizedSnarkVerifier
-
-func LoadNonRevocationKey(name string, gpk *witness.GroupPublicKey) (*snark.NonRevocationVerifyingKey, error) {
-	fixedKey, err := os.ReadFile(dump.FileName(name, "non-revocation", dump.CircuitFileNameFormat, nil) + ".gpk")
+func LoadNonRevocationKey(gpk *witness.GroupPublicKey) (*snark.NonRevocationVerifyingKey, error) {
+	fixedKey, err := os.ReadFile(dump.FileName(UpdateKeyName, "non-revocation", dump.CircuitFileNameFormat, nil) + ".gpk")
 	if err != nil {
 		return nil, err
 	}
 	if !bytes.Equal(fixedKey, append([]byte{circuit.NonRevocationCircuitVersion}, gpk.Bytes()...)) {
-		return nil, fmt.Errorf("non-revocation keys %q require regeneration for this group and circuit", name)
+		return nil, fmt.Errorf("non-revocation keys require regeneration for this group and circuit")
 	}
-	size, err := load.LoadGroupManagerMetadata(name)
+	size, err := load.LoadGroupManagerMetadata(UpdateKeyName)
 	if err != nil {
 		return nil, err
 	}
 	if size[1] != zkbancore.MaxSession {
-		return nil, fmt.Errorf("non-revocation keys %q use %d sessions, expected %d", name, size[1], zkbancore.MaxSession)
+		return nil, fmt.Errorf("non-revocation keys use %d sessions, expected %d", size[1], zkbancore.MaxSession)
 	}
-	vk, err := load.LoadGroupManagerKey(name, "non-revocation")
+	vk, err := load.LoadGroupManagerKey(UpdateKeyName, "non-revocation")
 	if err != nil {
 		return nil, err
 	}
@@ -49,12 +45,12 @@ func LoadNonRevocationKey(name string, gpk *witness.GroupPublicKey) (*snark.NonR
 	return params.VerifyKey, nil
 }
 
-func LoadNonRevocationProver(name string, gpk *witness.GroupPublicKey) (*snark.NonRevocationParams, error) {
-	key, err := LoadNonRevocationKey(name, gpk)
+func LoadNonRevocationProver(gpk *witness.GroupPublicKey) (*snark.NonRevocationParams, error) {
+	key, err := LoadNonRevocationKey(gpk)
 	if err != nil {
 		return nil, err
 	}
-	prover, err := load.LoadUserKey(name, "non-revocation")
+	prover, err := load.LoadUserKey(UpdateKeyName, "non-revocation")
 	if err != nil {
 		return nil, err
 	}

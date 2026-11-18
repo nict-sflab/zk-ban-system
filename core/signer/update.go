@@ -10,12 +10,12 @@ import (
 )
 
 func RequestUpdate(rl, signer []byte, now int64, gpk []byte) ([]byte, error) {
-	var rlObj core.RevocationList
+	var rlObj zkbanw.RevocationList
 	err := codec.Unmarshal(rl, &rlObj)
 	if err != nil {
 		return nil, err
 	}
-	prover, err := load.LoadUserKey(rlObj.KeyName, "update")
+	prover, err := load.LoadUserKey(core.UpdateKeyName, "update")
 	if err != nil {
 		return nil, err
 	}
@@ -30,15 +30,15 @@ func RequestUpdate(rl, signer []byte, now int64, gpk []byte) ([]byte, error) {
 		return nil, err
 	}
 
-	nonRevocationProver, err := core.LoadNonRevocationProver(rlObj.KeyName, gpkObj)
+	nonRevocationProver, err := core.LoadNonRevocationProver(gpkObj)
 	if err != nil {
 		return nil, err
 	}
-	proofs, err := zkban.ProveNonRevocations(signerObj.UserSecretKey, *rlObj.List, nonRevocationProver)
+	proofs, err := zkban.ProveNonRevocations(signerObj.UserSecretKey, rlObj, nonRevocationProver)
 	if err != nil {
 		return nil, err
 	}
-	coreReq, err := zkban.RequestUpdate(now, &signerObj, *rlObj.List, gpkObj, prover, proofs, nonRevocationProver.VerifyKey)
+	coreReq, err := zkban.RequestUpdate(now, &signerObj, rlObj, gpkObj, prover, proofs, nonRevocationProver.VerifyKey)
 	if err != nil {
 		return nil, err
 	}

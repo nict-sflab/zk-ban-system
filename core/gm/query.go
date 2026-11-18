@@ -6,15 +6,13 @@ import (
 
 	"github.com/akakou/zk-ban-system/core"
 	"github.com/akakou/zk-ban-system/core/gm/ent/revocation"
-	zkbancore "github.com/akakou/zk-ban/core"
 	"github.com/akakou/zk-ban/primitives"
-	"github.com/akakou/zk-ban/snark"
 	"github.com/akakou/zk-ban/witness"
 )
 
-func (gm *GroupManager[T]) QueryRL(before, after int64) (*core.RevocationList, *snark.SizedSnarkVerifier, error) {
+func (gm *GroupManager[T]) QueryRL(before, after int64) (*witness.RevocationList, error) {
 	if before >= after {
-		return nil, nil, fmt.Errorf("invalid revocation period range: %d to %d", before, after)
+		return nil, fmt.Errorf("invalid revocation period range: %d to %d", before, after)
 	}
 	gm.rlMu.Lock()
 	defer gm.rlMu.Unlock()
@@ -27,7 +25,7 @@ func (gm *GroupManager[T]) QueryRL(before, after int64) (*core.RevocationList, *
 		)).
 		All(*gm.DB.Ctx)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	nyms := make(map[int64][]*primitives.BigInt)
 	for _, row := range rows {
@@ -37,9 +35,8 @@ func (gm *GroupManager[T]) QueryRL(before, after int64) (*core.RevocationList, *
 	if len(nyms) == 0 {
 		nyms[before] = nil
 	}
-	verifier, err := SelectProperVerifier(gm.VerifierKeys, &core.RevocationListSize{len(nyms), zkbancore.MaxSession})
-	if err != nil {
-		return nil, nil, err
+	if len(nyms) > gm.MaxPeriods {
+		return nil, fmt.Errorf("RL is too large: %d periods, maximum %d", len(nyms), gm.MaxPeriods)
 	}
 
 	index := core.KeyIndex{First: after, Second: before}
@@ -47,11 +44,11 @@ func (gm *GroupManager[T]) QueryRL(before, after int64) (*core.RevocationList, *
 	gm.rlVersion = max(gm.rlVersion+1, uint64(time.Now().UnixNano()))
 	rl, err := gm.GroupSecretKey.GenerateRLFromNyms(gm.revocationLists[index], nyms, gm.rlVersion)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if gm.revocationLists == nil {
 		gm.revocationLists = make(map[core.KeyIndex]witness.RevocationList)
 	}
 	gm.revocationLists[index] = rl
-	return &core.RevocationList{List: &rl, KeyName: verifier.Name}, verifier, nil
+	return &rl, nil
 }
