@@ -1,7 +1,9 @@
 package main
 
 import (
+	"crypto/rand"
 	"fmt"
+	"math/big"
 	"time"
 
 	"github.com/akakou/zk-ban-system/utils"
@@ -31,10 +33,19 @@ var daemonCmd = &cobra.Command{
 		if err := codec.Unmarshal(config, &signer); err != nil {
 			return err
 		}
-		ticker := time.NewTicker(syncInterval)
-		defer ticker.Stop()
 		past := signer.Period
 		for {
+			r, err := rand.Int(rand.Reader, big.NewInt(int64(syncInterval)))
+			if err != nil {
+				return err
+			}
+			timer := time.NewTimer(time.Duration(r.Int64()))
+			select {
+			case <-cmd.Context().Done():
+				timer.Stop()
+				return cmd.Context().Err()
+			case <-timer.C:
+			}
 			if err := sync(); err != nil {
 				fmt.Println(err)
 			}
@@ -45,11 +56,6 @@ var daemonCmd = &cobra.Command{
 				} else {
 					past = now
 				}
-			}
-			select {
-			case <-cmd.Context().Done():
-				return cmd.Context().Err()
-			case <-ticker.C:
 			}
 		}
 	},

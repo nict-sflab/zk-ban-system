@@ -25,7 +25,7 @@ func (serv *VerifierServer) VerifyEndpoint() func(c echo.Context) error {
 			return err
 		}
 
-		fmt.Printf("%v\nPeriod: %v", sigString, period)
+		fmt.Printf("\n%v\nPeriod: %v\n\n", sigString, period)
 
 		err = v.Verify(&signature, period)
 		if err != nil {
