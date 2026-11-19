@@ -101,7 +101,9 @@ func TestSystem(t *testing.T) {
 	require.NoError(t, err)
 
 	period.Store(101)
-	_, err = signer.RequestUpdate(alice, publicKey, gmHTTP.URL+gmserv.UPDATE_CREDENTIAL_PATH)
+	aliceUpdated, err := signer.RequestUpdate(alice, publicKey, gmHTTP.URL+gmserv.UPDATE_CREDENTIAL_PATH)
+	require.NoError(t, err)
+	_, err = signer.RequestUpdate(aliceUpdated, publicKey, gmHTTP.URL+gmserv.UPDATE_CREDENTIAL_PATH)
 	require.Error(t, err)
 	updated, err := signer.RequestUpdate(bob, publicKey, gmHTTP.URL+gmserv.UPDATE_CREDENTIAL_PATH)
 	require.NoError(t, err)

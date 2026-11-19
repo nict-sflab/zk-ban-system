@@ -17,11 +17,11 @@ func (gm *GroupManager[T]) QueryUpdateRL(before, now int64) (*witness.Revocation
 	if before > now {
 		return nil, fmt.Errorf("credential period %d is after current period %d", before, now)
 	}
-	since := before - 1
+	after := now
 	if before == now {
-		since = now - 2
+		after++
 	}
-	return gm.QueryRL(since, now, before)
+	return gm.QueryRL(before-1, after-1, before)
 }
 
 func (gm *GroupManager[T]) QueryRL(before, after, signedThrough int64) (*witness.RevocationList, error) {

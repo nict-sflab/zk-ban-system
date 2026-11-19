@@ -74,11 +74,11 @@ func TestAll(t *testing.T) {
 	require.ErrorContains(t, err, "regeneration")
 
 	// Precomputation before a same-period revocation must not freeze updates.
-	_, err = g.ReadyUpdateVerifyKey(core.KeyIndex{First: 2, Second: 1})
+	_, err = g.ReadyUpdateVerifyKey(core.KeyIndex{First: 3, Second: 1})
 	require.NoError(t, err)
-	oldRL, err := g.RevocationList(1, 2)
+	oldRL, err := g.RevocationList(1, 3)
 	require.NoError(t, err)
-	staleUpdate, err := signer.RequestUpdate(oldRL, alice, 2, gpk.Bytes())
+	staleUpdate, err := signer.RequestUpdate(oldRL, alice, 3, gpk.Bytes())
 	require.NoError(t, err)
 	_, err = g.DB.Client.Revocation.Create().
 		SetNym(aliceSig.Signature.Commit.Nym.Bytes()).
@@ -97,13 +97,13 @@ func TestAll(t *testing.T) {
 	require.NoError(t, v.Verify(sign(bob, auth), 1))
 	var stale core.UpdateRequest
 	require.NoError(t, codec.Unmarshal(staleUpdate, &stale))
-	_, err = g.UpdateCredential(&stale, 2)
+	_, err = g.UpdateCredential(&stale, 3)
 	require.Error(t, err)
 
 	updateRL, err := g.RevocationList(1, 2)
 	require.NoError(t, err)
 	_, err = signer.RequestUpdate(updateRL, alice, 2, gpk.Bytes())
-	require.Error(t, err)
+	require.NoError(t, err)
 	request, err := signer.RequestUpdate(updateRL, bob, 2, gpk.Bytes())
 	require.NoError(t, err)
 	var update core.UpdateRequest
