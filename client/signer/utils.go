@@ -5,8 +5,9 @@ import (
 	"net/url"
 
 	"github.com/akakou/zk-ban-system/client/utils"
-	"github.com/akakou/zk-ban-system/utils/codec"
-	zkbanw "github.com/akakou/zk-ban/witness"
+	coresigner "github.com/akakou/zk-ban-system/core/signer"
+	"github.com/akakou/zk-ban-system/serv/gm"
+	periodutils "github.com/akakou/zk-ban-system/utils"
 )
 
 func FetchGroupPublicKey(url string) ([]byte, error) {
@@ -14,8 +15,7 @@ func FetchGroupPublicKey(url string) ([]byte, error) {
 }
 
 func FetchRevocationList(signer []byte, u string) ([]byte, error) {
-	signerObj := zkbanw.Signer{}
-	err := codec.Unmarshal(signer, &signerObj)
+	signerObj, err := coresigner.LoadState(signer, periodutils.Period())
 	if err != nil {
 		return nil, err
 	}
@@ -25,6 +25,7 @@ func FetchRevocationList(signer []byte, u string) ([]byte, error) {
 		return nil, err
 	}
 
+	uu.Path = gm.REVOCATION_LIST_PATH
 	query := uu.Query()
 	query.Set("before", fmt.Sprintf("%d", signerObj.Period))
 	uu.RawQuery = query.Encode()

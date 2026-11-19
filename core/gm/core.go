@@ -24,7 +24,7 @@ type GroupManager[T any] struct {
 	authPrecomputes        *coreverifier.PreparedAuthSnarkVerifier
 	rlMu                   sync.Mutex
 	rlVersion              uint64
-	revocationLists        map[corecore.KeyIndex]zkbanw.RevocationList
+	revocationLists        map[revocationListKey]zkbanw.RevocationList
 }
 
 func Default[T any](gsk []byte, dbConfig *DBConfig) (*GroupManager[T], error) {

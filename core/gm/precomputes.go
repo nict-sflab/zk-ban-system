@@ -12,9 +12,9 @@ func (gm *GroupManager[T]) ReadyUpdateVerifyKey(index corecore.KeyIndex) (*Prepa
 	gm.updateMu.Lock()
 	defer gm.updateMu.Unlock()
 	before := index.Second
-	after := index.First
+	now := index.First
 
-	rl, err := gm.QueryRL(before, after)
+	rl, err := gm.QueryUpdateRL(before, now)
 	if err != nil {
 		return nil, err
 	}
@@ -26,6 +26,10 @@ func (gm *GroupManager[T]) ReadyUpdateVerifyKey(index corecore.KeyIndex) (*Prepa
 		return cached, nil
 	}
 
+	after := now
+	if before == now {
+		after++
+	}
 	prepared, err := gm.UpdateVerifyKey.PrecomputeVerify(after, before, *rl, &gm.GroupPublicKey)
 	if err != nil {
 		return nil, err
@@ -41,15 +45,15 @@ func (gm *GroupManager[T]) ReadyUpdateVerifyKey(index corecore.KeyIndex) (*Prepa
 	return &verifier, nil
 }
 
-func (gm *GroupManager[T]) ReadyUpdateVerifyKeys(periodRange, after int64) error {
+func (gm *GroupManager[T]) ReadyUpdateVerifyKeys(periodRange, now int64) error {
 	gm.updateMu.Lock()
 	gm.PreparedSnarkVerifiers = make(map[corecore.KeyIndex]*PreparedUpdateSnarkVerifier)
 	gm.updateMu.Unlock()
-	before := after - periodRange
+	before := now - periodRange
 
-	for i := before; i < after; i++ {
+	for i := before; i <= now; i++ {
 		_, err := gm.ReadyUpdateVerifyKey(corecore.KeyIndex{
-			First:  after,
+			First:  now,
 			Second: i,
 		})
 
@@ -62,7 +66,7 @@ func (gm *GroupManager[T]) ReadyUpdateVerifyKeys(periodRange, after int64) error
 }
 
 // PrecomputesForToday reuses the current period's context unless refresh
-// is requested after a revocation. Only revocations made in this period apply.
+// is requested after a revocation.
 func (gm *GroupManager[T]) PrecomputesForToday(period int64, refresh bool) (*coreverifier.PreparedAuthSnarkVerifier, error) {
 	gm.authMu.Lock()
 	defer gm.authMu.Unlock()
@@ -73,7 +77,7 @@ func (gm *GroupManager[T]) PrecomputesForToday(period int64, refresh bool) (*cor
 	// A failed rebuild must not leave the old revocation context available.
 	gm.authPrecomputes = nil
 
-	rl, err := gm.QueryRL(period, period+1)
+	rl, err := gm.QueryRL(period-1, period+1, period)
 	if err != nil {
 		return nil, err
 	}

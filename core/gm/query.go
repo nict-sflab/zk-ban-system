@@ -4,13 +4,27 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/akakou/zk-ban-system/core"
 	"github.com/akakou/zk-ban-system/core/gm/ent/revocation"
 	"github.com/akakou/zk-ban/primitives"
 	"github.com/akakou/zk-ban/witness"
 )
 
-func (gm *GroupManager[T]) QueryRL(before, after int64) (*witness.RevocationList, error) {
+type revocationListKey struct {
+	before, after, signedThrough int64
+}
+
+func (gm *GroupManager[T]) QueryUpdateRL(before, now int64) (*witness.RevocationList, error) {
+	if before > now {
+		return nil, fmt.Errorf("credential period %d is after current period %d", before, now)
+	}
+	since := before - 1
+	if before == now {
+		since = now - 2
+	}
+	return gm.QueryRL(since, now, before)
+}
+
+func (gm *GroupManager[T]) QueryRL(before, after, signedThrough int64) (*witness.RevocationList, error) {
 	if before >= after {
 		return nil, fmt.Errorf("invalid revocation period range: %d to %d", before, after)
 	}
@@ -21,7 +35,7 @@ func (gm *GroupManager[T]) QueryRL(before, after int64) (*witness.RevocationList
 		Where(revocation.And(
 			revocation.RevokedPeriodGTE(int(before)),
 			revocation.RevokedPeriodLT(int(after)),
-			revocation.SignedPeriodLTE(int(before)),
+			revocation.SignedPeriodLTE(int(signedThrough)),
 		)).
 		All(*gm.DB.Ctx)
 	if err != nil {
@@ -33,13 +47,17 @@ func (gm *GroupManager[T]) QueryRL(before, after int64) (*witness.RevocationList
 		nyms[period] = append(nyms[period], primitives.BigIntFromBytes(row.Nym))
 	}
 	if len(nyms) == 0 {
-		nyms[before] = nil
+		nyms[signedThrough] = nil
 	}
 	if len(nyms) > gm.MaxPeriods {
 		return nil, fmt.Errorf("RL is too large: %d periods, maximum %d", len(nyms), gm.MaxPeriods)
 	}
 
-	index := core.KeyIndex{First: after, Second: before}
+	index := revocationListKey{
+		before:        before,
+		after:         after,
+		signedThrough: signedThrough,
+	}
 	// Keep newly signed contexts distinct across GM restarts with the same key.
 	gm.rlVersion = max(gm.rlVersion+1, uint64(time.Now().UnixNano()))
 	rl, err := gm.GroupSecretKey.GenerateRLFromNyms(gm.revocationLists[index], nyms, gm.rlVersion)
@@ -47,7 +65,7 @@ func (gm *GroupManager[T]) QueryRL(before, after int64) (*witness.RevocationList
 		return nil, err
 	}
 	if gm.revocationLists == nil {
-		gm.revocationLists = make(map[core.KeyIndex]witness.RevocationList)
+		gm.revocationLists = make(map[revocationListKey]witness.RevocationList)
 	}
 	gm.revocationLists[index] = rl
 	return &rl, nil

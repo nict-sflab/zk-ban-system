@@ -3,6 +3,7 @@ package signer
 import (
 	zkban "github.com/akakou/zk-ban"
 	"github.com/akakou/zk-ban-system/core"
+	"github.com/akakou/zk-ban-system/utils"
 	"github.com/akakou/zk-ban-system/utils/codec"
 	"github.com/akakou/zk-ban/load"
 	"github.com/akakou/zk-ban/primitives"
@@ -18,11 +19,11 @@ func Sign(message []byte, count int64, signer []byte, gpk []byte, rl []byte, cac
 	if err != nil {
 		return nil, err
 	}
-	signerObj := zkbanw.Signer{}
-	err = codec.Unmarshal(signer, &signerObj)
+	signerState, err := LoadState(signer, utils.Period())
 	if err != nil {
 		return nil, err
 	}
+	signerObj := signerState.witness()
 
 	groupKey, err := zkbanw.GroupPublicKeyFromBytes(gpk)
 	if err != nil {
@@ -36,7 +37,7 @@ func Sign(message []byte, count int64, signer []byte, gpk []byte, rl []byte, cac
 	if len(cache) > 0 {
 		state = cache[0]
 	}
-	proofs, err := state.nonRevocationProofs(&signerObj, groupKey, rlObj, nonRevocationKey)
+	proofs, err := state.nonRevocationProofs(signerObj, groupKey, rlObj, nonRevocationKey)
 	if err != nil {
 		return nil, err
 	}
@@ -44,7 +45,7 @@ func Sign(message []byte, count int64, signer []byte, gpk []byte, rl []byte, cac
 	signature, err := zkban.Sign(
 		primitives.BigIntFromBytes(message),
 		count,
-		&signerObj,
+		signerObj,
 		rlObj,
 		groupKey,
 		prover,
@@ -60,10 +61,5 @@ func Sign(message []byte, count int64, signer []byte, gpk []byte, rl []byte, cac
 		Message:   message,
 	}
 
-	signatureBuf, err := codec.Marshal(signatureObj)
-	if err != nil {
-		return nil, err
-	}
-
-	return signatureBuf, nil
+	return codec.Marshal(signatureObj)
 }

@@ -5,11 +5,10 @@ import (
 	"github.com/akakou/zk-ban-system/core"
 	"github.com/akakou/zk-ban-system/utils/codec"
 	"github.com/akakou/zk-ban/load"
-	"github.com/akakou/zk-ban/primitives"
 	zkbanw "github.com/akakou/zk-ban/witness"
 )
 
-func RequestUpdate(rl, signer []byte, now int64, gpk []byte, cache ...*SyncState) ([]byte, error) {
+func RequestUpdate(rl, signer []byte, after int64, gpk []byte, cache ...*SyncState) ([]byte, error) {
 	var rlObj zkbanw.RevocationList
 	err := codec.Unmarshal(rl, &rlObj)
 	if err != nil {
@@ -19,11 +18,11 @@ func RequestUpdate(rl, signer []byte, now int64, gpk []byte, cache ...*SyncState
 	if err != nil {
 		return nil, err
 	}
-	var signerObj zkbanw.Signer
-	err = codec.Unmarshal(signer, &signerObj)
+	state, err := LoadState(signer, after-1)
 	if err != nil {
 		return nil, err
 	}
+	signerObj := state.witness()
 
 	gpkObj, err := zkbanw.GroupPublicKeyFromBytes(gpk)
 	if err != nil {
@@ -34,15 +33,15 @@ func RequestUpdate(rl, signer []byte, now int64, gpk []byte, cache ...*SyncState
 	if err != nil {
 		return nil, err
 	}
-	var state *SyncState
+	var syncState *SyncState
 	if len(cache) > 0 {
-		state = cache[0]
+		syncState = cache[0]
 	}
-	proofs, err := state.nonRevocationProofs(&signerObj, gpkObj, rlObj, nonRevocationKey)
+	proofs, err := syncState.nonRevocationProofs(signerObj, gpkObj, rlObj, nonRevocationKey)
 	if err != nil {
 		return nil, err
 	}
-	coreReq, err := zkban.RequestUpdate(now, &signerObj, rlObj, gpkObj, prover, proofs, nonRevocationKey)
+	coreReq, err := zkban.RequestUpdate(after, signerObj, rlObj, gpkObj, prover, proofs, nonRevocationKey)
 	if err != nil {
 		return nil, err
 	}
@@ -52,22 +51,16 @@ func RequestUpdate(rl, signer []byte, now int64, gpk []byte, cache ...*SyncState
 		UpdateRequest: coreReq,
 	}
 
-	reqBytes, err := codec.Marshal(req)
-	if err != nil {
-		return nil, err
-	}
-
-	return reqBytes, nil
+	return codec.Marshal(req)
 }
 
-func RequestCheckUpdateIsExist(signer []byte, now int64) ([]byte, error) {
-	var signerObj zkbanw.Signer
-	err := codec.Unmarshal(signer, &signerObj)
+func RequestCheckUpdateIsExist(signer []byte, after int64) ([]byte, error) {
+	signerObj, err := LoadState(signer, after-1)
 	if err != nil {
 		return nil, err
 	}
 
-	nextPublicKey, err := signerObj.UserSecretKey.PublicKey(now)
+	nextPublicKey, err := signerObj.UserSecretKey.PublicKey(after)
 	if err != nil {
 		return nil, err
 	}
@@ -76,16 +69,8 @@ func RequestCheckUpdateIsExist(signer []byte, now int64) ([]byte, error) {
 		Before: signerObj.Period,
 		UpdateRequest: &zkban.UpdateRequest{
 			PublicKey: nextPublicKey,
-			UpdateTicket: &zkbanw.OneTimeTicket{
-				Number: primitives.NewBigInt(0),
-			},
 		},
 	}
 
-	reqBytes, err := codec.Marshal(req)
-	if err != nil {
-		return nil, err
-	}
-
-	return reqBytes, nil
+	return codec.Marshal(req)
 }

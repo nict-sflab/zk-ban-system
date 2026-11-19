@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/base64"
 	"fmt"
 	"log"
@@ -24,21 +25,19 @@ func update() error {
 		return err
 	}
 
-	rl, err := signer.FetchRevocationList(config, gmBase+gm.REVOCATION_LIST_PATH)
-	if err != nil {
-		return err
-	}
-
 	state, err := readSyncState()
 	if err != nil {
 		return err
 	}
-	res, updateErr := signer.RequestUpdate(config, rl, gpk, gmBase+gm.UPDATE_CREDENTIAL_PATH, state)
+	res, updateErr := signer.RequestUpdate(config, gpk, gmBase+gm.UPDATE_CREDENTIAL_PATH, state)
 	if err := writeSyncState(state); err != nil {
 		return err
 	}
 	if updateErr != nil {
 		return updateErr
+	}
+	if bytes.Equal(config, res) {
+		return nil
 	}
 
 	err = writeFile(res, SIGNER_PATH)

@@ -32,7 +32,7 @@ func TestQuery(t *testing.T) {
 	insert(99, 2, 0) // Outside the revocation window.
 	insert(98, 4, 0)
 	insert(97, 3, 4) // Signed after the credential's period.
-	rl, err := g.QueryRL(3, 4)
+	rl, err := g.QueryRL(3, 4, 3)
 	require.NoError(t, err)
 	require.Len(t, rl.Entries, 2)
 	first := rl.Entries[0]
@@ -40,25 +40,25 @@ func TestQuery(t *testing.T) {
 	require.Equal(t, int64(10), first.Accumulators[0].Nyms[1].Int64())
 	require.Equal(t, int64(30), first.Accumulators[0].Nyms[2].Int64())
 	require.Len(t, first.Accumulators[0].Nyms, 4) // Boundaries plus two unique nyms.
-	repeated, err := g.QueryRL(3, 4)
+	repeated, err := g.QueryRL(3, 4, 3)
 	require.NoError(t, err)
 	require.Equal(t, rl, repeated)
 	insert(15, 3, 0)
-	updated, err := g.QueryRL(3, 4)
+	updated, err := g.QueryRL(3, 4, 3)
 	require.NoError(t, err)
 	require.Greater(t, updated.Entries[0].Version, first.Version)
 	require.Equal(t, rl.Entries[1], updated.Entries[1])
 	restarted := &gm.GroupManager[string]{GroupSecretKey: *gsk, GroupPublicKey: *gpk, DB: db, MaxPeriods: g.MaxPeriods}
-	afterRestart, err := restarted.QueryRL(3, 4)
+	afterRestart, err := restarted.QueryRL(3, 4, 3)
 	require.NoError(t, err)
 	require.Greater(t, afterRestart.Entries[0].Version, updated.Entries[0].Version)
-	empty, err := g.QueryRL(5, 6)
+	empty, err := g.QueryRL(5, 6, 5)
 	require.NoError(t, err)
 	require.Len(t, empty.Entries, 1)
 	require.Len(t, empty.Entries[0].Accumulators[0].Nyms, 2)
 	insert(88, 3, 2)
-	_, err = g.QueryRL(3, 4)
+	_, err = g.QueryRL(3, 4, 3)
 	require.ErrorContains(t, err, "RL is too large")
-	_, err = g.QueryRL(4, 4)
+	_, err = g.QueryRL(4, 4, 4)
 	require.Error(t, err)
 }

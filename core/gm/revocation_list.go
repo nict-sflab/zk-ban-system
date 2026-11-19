@@ -4,8 +4,8 @@ import (
 	"github.com/akakou/zk-ban-system/utils/codec"
 )
 
-func (gm *GroupManager[T]) RevocationList(before, after int64) ([]byte, error) {
-	rl, err := gm.QueryRL(before, after)
+func (gm *GroupManager[T]) RevocationList(before, now int64) ([]byte, error) {
+	rl, err := gm.QueryUpdateRL(before, now)
 	if err != nil {
 		return nil, err
 	}

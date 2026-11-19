@@ -6,17 +6,32 @@ import (
 	"github.com/akakou/zk-ban-system/utils"
 )
 
-func RequestUpdate(signer, rl, gpk []byte, url string, cache ...*coresigner.SyncState) ([]byte, error) {
+func RequestUpdate(signer, gpk []byte, url string, cache ...*coresigner.SyncState) ([]byte, error) {
 	now := utils.Period()
+	state, err := coresigner.LoadState(signer, now)
+	if err != nil {
+		return nil, err
+	}
+	if state.Period > now || state.NextCredential != nil {
+		return signer, nil
+	}
+	after := now
+	if state.Period == now {
+		after++
+	}
 
-	req, err := coresigner.RequestCheckUpdateIsExist(signer, now)
+	req, err := coresigner.RequestCheckUpdateIsExist(signer, after)
 	if err != nil {
 		return nil, err
 	}
 
 	cred, err := signerutils.FetchBase64WithPOST(req, url)
 	if err != nil {
-		req, err := coresigner.RequestUpdate(rl, signer, now, gpk, cache...)
+		rl, err := FetchRevocationList(signer, url)
+		if err != nil {
+			return nil, err
+		}
+		req, err := coresigner.RequestUpdate(rl, signer, after, gpk, cache...)
 		if err != nil {
 			return nil, err
 		}
@@ -27,10 +42,5 @@ func RequestUpdate(signer, rl, gpk []byte, url string, cache ...*coresigner.Sync
 		}
 	}
 
-	newSignerFinalized, err := coresigner.SetCredential(cred, now, signer)
-	if err != nil {
-		return nil, err
-	}
-
-	return newSignerFinalized, nil
+	return coresigner.SetCredential(cred, after, signer)
 }

@@ -7,9 +7,7 @@ import (
 	"time"
 
 	"github.com/akakou/zk-ban-system/utils"
-	"github.com/akakou/zk-ban-system/utils/codec"
 	"github.com/akakou/zk-ban/dump"
-	"github.com/akakou/zk-ban/witness"
 	"github.com/spf13/cobra"
 )
 
@@ -25,15 +23,6 @@ var daemonCmd = &cobra.Command{
 		}
 		dump.KeyPath = KeyPath + "/"
 		utils.PeriodUnit = time.Duration(periodLength)
-		config, err := readFile(SIGNER_PATH)
-		if err != nil {
-			return err
-		}
-		var signer witness.Signer
-		if err := codec.Unmarshal(config, &signer); err != nil {
-			return err
-		}
-		past := signer.Period
 		for {
 			r, err := rand.Int(rand.Reader, big.NewInt(int64(syncInterval)))
 			if err != nil {
@@ -49,13 +38,8 @@ var daemonCmd = &cobra.Command{
 			if err := sync(); err != nil {
 				fmt.Println(err)
 			}
-			now := utils.Period()
-			if past < now {
-				if err := update(); err != nil {
-					fmt.Println(err)
-				} else {
-					past = now
-				}
+			if err := update(); err != nil {
+				fmt.Println(err)
 			}
 		}
 	},

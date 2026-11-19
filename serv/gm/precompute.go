@@ -42,9 +42,7 @@ func (serv *GMServer[T]) RunKeyPrecomputeDaemon() {
 		fmt.Printf("precomputes key ...")
 
 		last = period
-		nextPeriod := period + 1
-
-		err := serv.GM.ReadyUpdateVerifyKeys(PeriodRange, nextPeriod)
+		err := serv.GM.ReadyUpdateVerifyKeys(PeriodRange, period)
 		if err != nil {
 			fmt.Printf("Failed to run key precompute daemon: %v\n", err)
 		}
