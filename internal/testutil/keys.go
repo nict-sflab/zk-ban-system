@@ -27,8 +27,8 @@ func PrepareKeys(t testing.TB) (*witness.GroupSecretKey, *witness.GroupPublicKey
 	}{
 		{"", "join", &circuit.JoinRequestCircuit{}},
 		{"", "sign", &circuit.SignCircuit{}},
-		{"sample", "update", &circuit.UpdateCircuit{}},
-		{"sample", "non-revocation", circuit.NewNonRevocationCircuit(gpk)},
+		{"", "update", &circuit.UpdateCircuit{}},
+		{"sample", "sync", circuit.NewSyncCircuit(gpk)},
 	}
 	for _, c := range circuits {
 		t.Log("setting up", c.protocol)
@@ -36,9 +36,9 @@ func PrepareKeys(t testing.TB) (*witness.GroupSecretKey, *witness.GroupPublicKey
 		require.NoError(t, err)
 		dump.DumpSafeKeys(c.name, c.protocol, params)
 		load.ReDumpUserKey(c.name, c.protocol)
-		if c.protocol == "non-revocation" {
+		if c.protocol == "sync" {
 			filename := dump.FileName(c.name, c.protocol, dump.CircuitFileNameFormat, nil) + ".gpk"
-			require.NoError(t, os.WriteFile(filename, append([]byte{circuit.NonRevocationCircuitVersion}, gpk.Bytes()...), 0o644))
+			require.NoError(t, os.WriteFile(filename, append([]byte{circuit.SyncCircuitVersion}, gpk.Bytes()...), 0o644))
 		}
 	}
 	dump.DumpMetadata("sample")

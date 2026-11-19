@@ -18,7 +18,6 @@ func TestQuery(t *testing.T) {
 	// Querying signed accumulators does not require SNARK setup.
 	g := &gm.GroupManager[string]{
 		GroupSecretKey: *gsk, GroupPublicKey: *gpk, DB: db,
-		MaxPeriods: 2,
 	}
 	insert := func(nym int64, revoked, signed int) {
 		_, err := db.Client.Revocation.Create().SetNym(primitives.NewBigInt(nym).Bytes()).
@@ -48,7 +47,7 @@ func TestQuery(t *testing.T) {
 	require.NoError(t, err)
 	require.Greater(t, updated.Entries[0].Version, first.Version)
 	require.Equal(t, rl.Entries[1], updated.Entries[1])
-	restarted := &gm.GroupManager[string]{GroupSecretKey: *gsk, GroupPublicKey: *gpk, DB: db, MaxPeriods: g.MaxPeriods}
+	restarted := &gm.GroupManager[string]{GroupSecretKey: *gsk, GroupPublicKey: *gpk, DB: db}
 	afterRestart, err := restarted.QueryRL(3, 4, 3)
 	require.NoError(t, err)
 	require.Greater(t, afterRestart.Entries[0].Version, updated.Entries[0].Version)
@@ -57,8 +56,9 @@ func TestQuery(t *testing.T) {
 	require.Len(t, empty.Entries, 1)
 	require.Len(t, empty.Entries[0].Accumulators[0].Nyms, 2)
 	insert(88, 3, 2)
-	_, err = g.QueryRL(3, 4, 3)
-	require.ErrorContains(t, err, "RL is too large")
+	expanded, err := g.QueryRL(3, 4, 3)
+	require.NoError(t, err)
+	require.Len(t, expanded.Entries, 3)
 	_, err = g.QueryRL(4, 4, 4)
 	require.Error(t, err)
 }

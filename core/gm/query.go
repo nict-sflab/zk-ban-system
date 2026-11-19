@@ -49,9 +49,6 @@ func (gm *GroupManager[T]) QueryRL(before, after, signedThrough int64) (*witness
 	if len(nyms) == 0 {
 		nyms[signedThrough] = nil
 	}
-	if len(nyms) > gm.MaxPeriods {
-		return nil, fmt.Errorf("RL is too large: %d periods, maximum %d", len(nyms), gm.MaxPeriods)
-	}
 
 	index := revocationListKey{
 		before:        before,

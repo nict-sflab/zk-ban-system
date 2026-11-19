@@ -14,7 +14,7 @@ func RequestUpdate(rl, signer []byte, after int64, gpk []byte, cache ...*SyncSta
 	if err != nil {
 		return nil, err
 	}
-	prover, err := load.LoadUserKey(core.UpdateKeyName, "update")
+	prover, err := load.LoadUserBasicKey("update")
 	if err != nil {
 		return nil, err
 	}
@@ -29,7 +29,7 @@ func RequestUpdate(rl, signer []byte, after int64, gpk []byte, cache ...*SyncSta
 		return nil, err
 	}
 
-	nonRevocationKey, err := core.LoadNonRevocationKey(gpkObj)
+	syncKey, err := core.LoadSyncKey(gpkObj)
 	if err != nil {
 		return nil, err
 	}
@@ -37,11 +37,11 @@ func RequestUpdate(rl, signer []byte, after int64, gpk []byte, cache ...*SyncSta
 	if len(cache) > 0 {
 		syncState = cache[0]
 	}
-	proofs, err := syncState.nonRevocationProofs(signerObj, gpkObj, rlObj, nonRevocationKey)
+	proofs, err := syncState.syncProofs(signerObj, gpkObj, rlObj)
 	if err != nil {
 		return nil, err
 	}
-	coreReq, err := zkban.RequestUpdate(after, signerObj, rlObj, gpkObj, prover, proofs, nonRevocationKey)
+	coreReq, err := zkban.RequestUpdate(after, signerObj, rlObj, gpkObj, prover, proofs, syncKey)
 	if err != nil {
 		return nil, err
 	}

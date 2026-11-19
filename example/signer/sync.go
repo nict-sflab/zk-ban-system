@@ -30,7 +30,7 @@ func sync() error {
 
 var syncCmd = &cobra.Command{
 	Use:   "sync",
-	Short: "Prepare and cache non-revocation proofs for signing and credential updates",
+	Short: "Prepare and cache sync proofs for signing and credential updates",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return sync()
 	},

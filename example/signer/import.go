@@ -15,7 +15,7 @@ var importCmd = &cobra.Command{
 
 		load.ReDumpUserKey("", "join")
 		load.ReDumpUserKey("", "sign")
-		load.ReDumpUserKey(core.UpdateKeyName, "update")
-		load.ReDumpUserKey(core.UpdateKeyName, "non-revocation")
+		load.ReDumpUserKey("", "update")
+		load.ReDumpUserKey(core.SyncKeyName, "sync")
 	},
 }

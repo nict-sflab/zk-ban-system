@@ -7,7 +7,6 @@ import (
 
 	"github.com/akakou/zk-ban-system/core/gm"
 	core "github.com/akakou/zk-ban-system/core/gm"
-	"github.com/akakou/zk-ban-system/example/gm/extension"
 	serv "github.com/akakou/zk-ban-system/serv/gm"
 	"github.com/akakou/zk-ban-system/utils"
 	"github.com/akakou/zk-ban/dump"
@@ -48,11 +47,7 @@ func main() {
 
 	e.GET("/revoke", RevokeEndpoint(&gmServ))
 
-	// extension for test
-	// curl 'http://localhost:8000/bulk_revoke?T=30&deltaL=30000'
-	e.GET("/bulk_revoke", extension.BulkRevokeEndpoint(&gmServ))
-
-	gmServ.SetupEchoServer(e)
+	setupEchoServer(e, &gmServ)
 	e.Debug = true
 	e.Use(middleware.Logger())
 

@@ -16,7 +16,6 @@ type GroupManager[T any] struct {
 	GroupPublicKey         zkbanw.GroupPublicKey
 	JoinVerifyKey          *groth16.VerifyingKey
 	UpdateVerifyKey        *precomputes.PreparedUpdateRequestVerifyingKey
-	MaxPeriods             int
 	PreparedSnarkVerifiers map[corecore.KeyIndex]*PreparedUpdateSnarkVerifier
 	DB                     *DB
 	updateMu               sync.Mutex
@@ -33,7 +32,7 @@ func Default[T any](gsk []byte, dbConfig *DBConfig) (*GroupManager[T], error) {
 		return nil, err
 	}
 
-	updateVerifyKey, err := load.LoadGroupManagerKey(corecore.UpdateKeyName, "update")
+	updateVerifyKey, err := load.LoadBasicGroupManagerKey("update")
 	if err != nil {
 		return nil, err
 	}
@@ -45,11 +44,11 @@ func Default[T any](gsk []byte, dbConfig *DBConfig) (*GroupManager[T], error) {
 
 	gpk := gskw.Public()
 	groupKey := &zkbanw.GroupPublicKey{PublicKey: gpk}
-	nonRevocationKey, err := corecore.LoadNonRevocationKey(groupKey)
+	syncKey, err := corecore.LoadSyncKey(groupKey)
 	if err != nil {
 		return nil, err
 	}
-	updateVerifier, err := precomputes.NewUpdateVerificationKeyBLS12381(*updateVerifyKey, nonRevocationKey)
+	updateVerifier, err := precomputes.NewUpdateVerificationKeyBLS12381(*updateVerifyKey, syncKey)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +62,6 @@ func Default[T any](gsk []byte, dbConfig *DBConfig) (*GroupManager[T], error) {
 		GroupPublicKey:         *groupKey,
 		JoinVerifyKey:          joinVerifierKey,
 		UpdateVerifyKey:        updateVerifier,
-		MaxPeriods:             nonRevocationKey.MaxPeriods,
 		PreparedSnarkVerifiers: make(map[corecore.KeyIndex]*PreparedUpdateSnarkVerifier),
 		DB:                     db,
 	}

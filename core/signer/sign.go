@@ -29,7 +29,7 @@ func Sign(message []byte, count int64, signer []byte, gpk []byte, rl []byte, cac
 	if err != nil {
 		return nil, err
 	}
-	nonRevocationKey, err := core.LoadNonRevocationKey(groupKey)
+	syncKey, err := core.LoadSyncKey(groupKey)
 	if err != nil {
 		return nil, err
 	}
@@ -37,7 +37,7 @@ func Sign(message []byte, count int64, signer []byte, gpk []byte, rl []byte, cac
 	if len(cache) > 0 {
 		state = cache[0]
 	}
-	proofs, err := state.nonRevocationProofs(signerObj, groupKey, rlObj, nonRevocationKey)
+	proofs, err := state.syncProofs(signerObj, groupKey, rlObj)
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +50,7 @@ func Sign(message []byte, count int64, signer []byte, gpk []byte, rl []byte, cac
 		groupKey,
 		prover,
 		proofs,
-		nonRevocationKey,
+		syncKey,
 	)
 	if err != nil {
 		return nil, err

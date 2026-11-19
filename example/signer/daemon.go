@@ -16,7 +16,7 @@ var syncInterval time.Duration
 
 var daemonCmd = &cobra.Command{
 	Use:   "daemon",
-	Short: "Sync non-revocation proofs and update credentials in the background",
+	Short: "Generate sync proofs and update credentials in the background",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if periodLength <= 0 || syncInterval <= 0 {
 			return fmt.Errorf("period_len and sync_interval must be positive")

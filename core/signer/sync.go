@@ -7,7 +7,6 @@ import (
 	zkban "github.com/akakou/zk-ban"
 	"github.com/akakou/zk-ban-system/core"
 	"github.com/akakou/zk-ban-system/utils/codec"
-	"github.com/akakou/zk-ban/snark"
 	zkbanw "github.com/akakou/zk-ban/witness"
 	groth16bls "github.com/consensys/gnark/backend/groth16/bls12-381"
 )
@@ -30,17 +29,16 @@ func Sync(signer, gpk, rl []byte, state *SyncState) error {
 	if err != nil {
 		return err
 	}
-	key, err := core.LoadNonRevocationKey(groupKey)
-	if err != nil {
+	if _, err := core.LoadSyncKey(groupKey); err != nil {
 		return err
 	}
-	_, err = state.nonRevocationProofs(&signerObj, groupKey, rlObj, key)
+	_, err = state.syncProofs(&signerObj, groupKey, rlObj)
 	return err
 }
 
-func (state *SyncState) nonRevocationProofs(signer *zkbanw.Signer, gpk *zkbanw.GroupPublicKey, rl zkbanw.RevocationList, key *snark.NonRevocationVerifyingKey) ([]*groth16bls.Proof, error) {
-	if len(rl.Entries) == 0 || len(rl.Entries) > key.MaxPeriods {
-		return nil, fmt.Errorf("invalid non-revocation period count: %d", len(rl.Entries))
+func (state *SyncState) syncProofs(signer *zkbanw.Signer, gpk *zkbanw.GroupPublicKey, rl zkbanw.RevocationList) ([]*groth16bls.Proof, error) {
+	if len(rl.Entries) == 0 {
+		return nil, fmt.Errorf("invalid sync period count: %d", len(rl.Entries))
 	}
 	if state == nil {
 		state = &SyncState{}
@@ -67,11 +65,11 @@ func (state *SyncState) nonRevocationProofs(signer *zkbanw.Signer, gpk *zkbanw.G
 		return proofs, nil
 	}
 
-	prover, err := core.LoadNonRevocationProver(gpk)
+	prover, err := core.LoadSyncProver(gpk)
 	if err != nil {
 		return nil, err
 	}
-	generated, err := zkban.ProveNonRevocations(signer.UserSecretKey, missing, prover)
+	generated, err := zkban.SyncProves(signer.UserSecretKey, missing, prover)
 	if err != nil {
 		return nil, err
 	}

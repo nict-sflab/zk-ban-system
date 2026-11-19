@@ -17,44 +17,44 @@ type KeyIndex struct {
 	First, Second int64
 }
 
-const UpdateKeyName = "sample"
+const SyncKeyName = "sample"
 
-func LoadNonRevocationKey(gpk *witness.GroupPublicKey) (*snark.NonRevocationVerifyingKey, error) {
-	fixedKey, err := os.ReadFile(dump.FileName(UpdateKeyName, "non-revocation", dump.CircuitFileNameFormat, nil) + ".gpk")
+func LoadSyncKey(gpk *witness.GroupPublicKey) (*snark.SyncVerifyingKey, error) {
+	fixedKey, err := os.ReadFile(dump.FileName(SyncKeyName, "sync", dump.CircuitFileNameFormat, nil) + ".gpk")
 	if err != nil {
 		return nil, err
 	}
-	if !bytes.Equal(fixedKey, append([]byte{circuit.NonRevocationCircuitVersion}, gpk.Bytes()...)) {
-		return nil, fmt.Errorf("non-revocation keys require regeneration for this group and circuit")
+	if !bytes.Equal(fixedKey, append([]byte{circuit.SyncCircuitVersion}, gpk.Bytes()...)) {
+		return nil, fmt.Errorf("sync keys require regeneration for this group and circuit")
 	}
-	size, err := load.LoadGroupManagerMetadata(UpdateKeyName)
+	size, err := load.LoadGroupManagerMetadata(SyncKeyName)
 	if err != nil {
 		return nil, err
 	}
 	if size[1] != zkbancore.MaxSession {
-		return nil, fmt.Errorf("non-revocation keys use %d sessions, expected %d", size[1], zkbancore.MaxSession)
+		return nil, fmt.Errorf("sync keys use %d sessions, expected %d", size[1], zkbancore.MaxSession)
 	}
-	vk, err := load.LoadGroupManagerKey(UpdateKeyName, "non-revocation")
+	vk, err := load.LoadGroupManagerKey(SyncKeyName, "sync")
 	if err != nil {
 		return nil, err
 	}
-	params, err := snark.NewNonRevocationParams(&snark.SnarkParams{VerifyKey: *vk}, size[0])
+	params, err := snark.NewSyncParams(&snark.SnarkParams{VerifyKey: *vk})
 	if err != nil {
 		return nil, err
 	}
 	return params.VerifyKey, nil
 }
 
-func LoadNonRevocationProver(gpk *witness.GroupPublicKey) (*snark.NonRevocationParams, error) {
-	key, err := LoadNonRevocationKey(gpk)
+func LoadSyncProver(gpk *witness.GroupPublicKey) (*snark.SyncParams, error) {
+	key, err := LoadSyncKey(gpk)
 	if err != nil {
 		return nil, err
 	}
-	prover, err := load.LoadUserKey(UpdateKeyName, "non-revocation")
+	prover, err := load.LoadUserKey(SyncKeyName, "sync")
 	if err != nil {
 		return nil, err
 	}
-	return &snark.NonRevocationParams{
+	return &snark.SyncParams{
 		SnarkParams: &snark.SnarkParams{
 			ConstraintSystem: prover.ConstraintSystem,
 			ProveKey:         prover.ProveKey,

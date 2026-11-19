@@ -38,6 +38,7 @@ func main() {
 		log.Fatal(err)
 	}
 	gpk := &witness.GroupPublicKey{PublicKey: gsk.Public()}
-	dump.DumpBasicKeys(gpk, dump.DumpSafeKeys)
-	dump.DumpUpdateKeys("sample", gpk, dump.DumpSafeKeys)
+	dump.DumpBasicKeys(dump.DumpSafeKeys)
+	dump.DumpSyncKeys("sample", gpk, dump.DumpSafeKeys)
+	dump.DumpMetadata("sample")
 }

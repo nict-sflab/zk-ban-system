@@ -70,7 +70,7 @@ func TestAll(t *testing.T) {
 	require.Error(t, v.Verify(&core.Signature{}, 1))
 	_, otherKey, err := witness.RandomGroupKeyPair()
 	require.NoError(t, err)
-	_, err = core.LoadNonRevocationKey(otherKey)
+	_, err = core.LoadSyncKey(otherKey)
 	require.ErrorContains(t, err, "regeneration")
 
 	// Precomputation before a same-period revocation must not freeze updates.

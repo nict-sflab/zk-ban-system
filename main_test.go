@@ -13,7 +13,7 @@ import (
 	"github.com/akakou/zk-ban-system/core/gm"
 	coresigner "github.com/akakou/zk-ban-system/core/signer"
 	coreverifier "github.com/akakou/zk-ban-system/core/verifier"
-	"github.com/akakou/zk-ban-system/example/gm/extension"
+	"github.com/akakou/zk-ban-system/example/gm/debug"
 	"github.com/akakou/zk-ban-system/internal/testutil"
 	gmserv "github.com/akakou/zk-ban-system/serv/gm"
 	"github.com/akakou/zk-ban-system/serv/verifier"
@@ -37,7 +37,7 @@ func TestSystem(t *testing.T) {
 	gmServ := gmserv.GMServer[string]{GM: g, AuthToken: func(req *core.JoinRequest[string]) (string, error) { return req.Option, nil }}
 	gmEcho := echo.New()
 	gmServ.SetupEchoServer(gmEcho)
-	gmEcho.GET("/bulk_revoke", extension.BulkRevokeEndpoint(&gmServ))
+	gmEcho.GET("/bulk_revoke", debug.BulkRevokeEndpoint(&gmServ))
 	gmEcho.GET("/revoke", func(c echo.Context) error {
 		var sig core.Signature
 		if err := codec.UnmarshalBase64(c.QueryParam("signature"), &sig); err != nil {

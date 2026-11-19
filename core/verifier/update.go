@@ -15,11 +15,11 @@ func (verifier *Verifier) Update(auth *PreparedAuthSnarkVerifier) (*PreparedAuth
 	}
 	vk := verifier.verifierKey
 	if vk == nil {
-		nrKey, err := core.LoadNonRevocationKey(verifier.GroupPublicKey)
+		syncKey, err := core.LoadSyncKey(verifier.GroupPublicKey)
 		if err != nil {
 			return nil, err
 		}
-		vk, err = precomputes.NewAuthVerificationKeyBLS12381(*verifier.VerifyingKey, nrKey)
+		vk, err = precomputes.NewAuthVerificationKeyBLS12381(*verifier.VerifyingKey, syncKey)
 		if err != nil {
 			return nil, err
 		}
