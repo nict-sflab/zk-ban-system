@@ -13,8 +13,8 @@ import (
 // authentication returns an immutable snapshot so proof verification can run
 // concurrently while another request refreshes the GM's published context.
 func (serv *VerifierServer) authentication(period int64) (*coreverifier.Verifier, error) {
-	serv.mu.Lock()
-	defer serv.mu.Unlock()
+	serv.Mutex.Lock()
+	defer serv.Mutex.Unlock()
 
 	if serv.Verifier.PreparedVerifyingKey == nil || serv.Verifier.Period != period {
 		buf, err := utils.FetchBinaryWithGET(serv.AuthPrecomputesURL)

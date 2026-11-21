@@ -23,13 +23,13 @@ func (serv *VerifierServer) RevokeEndpoint() func(c echo.Context) error {
 			Path: c.Path(), RawQuery: c.Request().URL.RawQuery,
 		})
 
-		serv.mu.Lock()
+		serv.Mutex.Lock()
 		defer func() {
 			// The GM may have recorded the revocation even if its response failed.
 			if err != nil {
 				serv.Verifier.PreparedVerifyingKey = nil
 			}
-			serv.mu.Unlock()
+			serv.Mutex.Unlock()
 		}()
 		buf, err := utils.FetchBinaryWithGET(gmURL.String())
 		if err != nil {

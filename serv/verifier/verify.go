@@ -32,6 +32,8 @@ func (serv *VerifierServer) VerifyEndpoint() func(c echo.Context) error {
 			return err
 		}
 
+		serv.Nonces.Store(string(signature.Message), struct{}{})
+
 		return c.String(200, "ok")
 	}
 }

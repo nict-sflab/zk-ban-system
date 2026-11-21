@@ -9,7 +9,8 @@ import (
 type VerifierServer struct {
 	Verifier           *coreverifier.Verifier
 	AuthPrecomputesURL string
-	mu                 sync.Mutex
+	Mutex              sync.Mutex
+	Nonces             sync.Map
 }
 
 func NewVerifierServer(verifier *coreverifier.Verifier, authPrecomputesURL string) *VerifierServer {
