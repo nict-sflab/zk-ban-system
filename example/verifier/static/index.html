@@ -1,5 +1,6 @@
 <link rel="stylesheet" href="./mvp.css"> 
 <script src="./axios.min.js"></script>
+<script src="./bench.js"></script>
 
 <main>
     <h1>This is authentication demo of the zk-ban</h1>
@@ -19,6 +20,7 @@
         const resultTag = document.getElementById("result")
         const nameTag = document.getElementById("name")
         const run = () => {
+            start()
             const username = nameTag.value
             if (!username) {
                 return
@@ -38,6 +40,8 @@
             try {
                 const response = await axios.get("/auth", {params: {nonce}})
                 resultTag.textContent = response.data
+                stop()
+
             } catch (error) {
                 resultTag.textContent = FAILED_MESSAGE
             }
