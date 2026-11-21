@@ -4,14 +4,11 @@
 <main>
     <h1>This is authentication demo of the zk-ban</h1>
     
-    <h3>Message</h3>
-    <input id="message" type="text" placeholder="hello"></input>
-    <button onclick="run()">Generate Link</button>
+    <h3>Log in</h3>
+    <input id="message" type="text" placeholder="user name"></input>
+    <button onclick="run()">Log in</button>
 
-    <br>
     
-    <h3>Generated Link: </h3>
-    <a href="" id="auth" hidden="true">Click here</a>
     
     <script>
         const BASE = "zk-ban://zk-ban"
@@ -25,8 +22,7 @@
             }
             
             const url = `${BASE}?&message=${message}`
-            authLinkTag.href = url
-            authLinkTag.hidden = false
+            location.href = url
         }
     </script>
 </main>
