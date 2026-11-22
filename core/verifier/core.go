@@ -1,9 +1,10 @@
 package verifier
 
 import (
-	"github.com/akakou/zk-ban/precomputes"
 	zkbanw "github.com/akakou/zk-ban/witness"
+	"github.com/consensys/gnark-crypto/ecc/bls12-381/fr"
 	"github.com/consensys/gnark/backend/groth16"
+	groth16bls "github.com/consensys/gnark/backend/groth16/bls12-381"
 )
 
 type Verifier struct {
@@ -11,13 +12,12 @@ type Verifier struct {
 	VerifyingKey         *groth16.VerifyingKey
 	PreparedVerifyingKey *PreparedAuthSnarkVerifier
 	Period               int64
-	verifierKey          *precomputes.PreparedAuthVerifyingKey
+	verifierKeys         []*groth16bls.VerifyingKey
 }
 
 type PreparedAuthSnarkVerifier struct {
-	Period         int64
-	RevocationList zkbanw.RevocationList
-	prepared       precomputes.PreparedInputs
+	Period       int64
+	PublicInputs [][]fr.Element
 }
 
 func DefaultVerifier(gpk *zkbanw.GroupPublicKey, vk *groth16.VerifyingKey, auth *PreparedAuthSnarkVerifier) (*Verifier, error) {

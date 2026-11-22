@@ -31,7 +31,6 @@ func TestAll(t *testing.T) {
 	require.NoError(t, codec.Unmarshal(wire, &received))
 	v, err := verifier.DefaultVerifier(gpk, vk, &received)
 	require.NoError(t, err)
-	// Installed local precomputes must remain serializable as public context.
 	_, err = codec.Marshal(v.PreparedVerifyingKey)
 	require.NoError(t, err)
 
@@ -52,7 +51,9 @@ func TestAll(t *testing.T) {
 	}
 	alice, bob := join("alice"), join("bob")
 	sign := func(state []byte, context *verifier.PreparedAuthSnarkVerifier) *core.Signature {
-		rl, err := codec.Marshal(context.RevocationList)
+		list, err := g.QueryRL(context.Period-1, context.Period+1, context.Period)
+		require.NoError(t, err)
+		rl, err := codec.Marshal(list)
 		require.NoError(t, err)
 		raw, err := signer.Sign([]byte("hello"), 1, state, gpk.Bytes(), rl)
 		require.NoError(t, err)
@@ -90,7 +91,9 @@ func TestAll(t *testing.T) {
 	require.NoError(t, err)
 	require.Error(t, v.Verify(aliceSig, 1))
 	require.Error(t, v.Verify(bobSig, 1))
-	rl, err := codec.Marshal(auth.RevocationList)
+	list, err := g.QueryRL(0, 2, 1)
+	require.NoError(t, err)
+	rl, err := codec.Marshal(list)
 	require.NoError(t, err)
 	_, err = signer.Sign([]byte("hello"), 2, alice, gpk.Bytes(), rl)
 	require.Error(t, err)

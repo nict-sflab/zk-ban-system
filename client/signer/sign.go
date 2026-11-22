@@ -6,16 +6,14 @@ import (
 
 	"github.com/akakou/zk-ban-system/client/utils"
 	coresigner "github.com/akakou/zk-ban-system/core/signer"
-	"github.com/akakou/zk-ban-system/serv/verifier"
 )
 
-func Sign(message []byte, count int64, signer, gpk []byte, url string, cache ...*coresigner.SyncState) ([]byte, error) {
+func Sign(message []byte, count int64, signer, gpk []byte, url, gmURL string, cache ...*coresigner.SyncProofs) ([]byte, error) {
 	parsed, err := neturl.Parse(url)
 	if err != nil {
 		return nil, err
 	}
-	rlURL := parsed.ResolveReference(&neturl.URL{Path: verifier.AUTH_REVOCATION_LIST_PATH})
-	rl, err := utils.FetchBinaryWithGET(rlURL.String())
+	rl, err := FetchRevocationList(gmURL)
 	if err != nil {
 		return nil, err
 	}

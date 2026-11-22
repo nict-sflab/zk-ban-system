@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"log"
+	"time"
 
 	signer "github.com/akakou/zk-ban-system/client/signer"
 	core "github.com/akakou/zk-ban-system/core/verifier"
@@ -48,6 +50,7 @@ func main() {
 	e.Static("/admin", "../gm/static")
 
 	verifierServ.SetupEchoServer(e)
+	go verifierServ.RunPrecomputeDaemon(context.Background(), 10*time.Second)
 	e.Debug = true
 	e.Use(middleware.Logger())
 	e.Start(":8000")

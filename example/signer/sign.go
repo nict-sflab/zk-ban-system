@@ -33,7 +33,7 @@ var signCmd = &cobra.Command{
 		if err != nil {
 			log.Fatal(err)
 		}
-		res, signErr := signer.Sign([]byte(message), count, config, gpk, verifierURL, state)
+		res, signErr := signer.Sign([]byte(message), count, config, gpk, verifierURL, gmBase, state)
 		if err := writeSyncState(state); err != nil {
 			log.Fatal(err)
 		}

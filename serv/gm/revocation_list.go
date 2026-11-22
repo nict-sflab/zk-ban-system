@@ -4,24 +4,34 @@ import (
 	"strconv"
 
 	"github.com/akakou/zk-ban-system/utils"
+	"github.com/akakou/zk-ban-system/utils/codec"
+	"github.com/akakou/zk-ban/witness"
 	"github.com/labstack/echo/v4"
 )
 
 func (serv *GMServer[T]) RevocationList() func(c echo.Context) error {
 	return func(c echo.Context) error {
+		period := utils.Period()
 		beforeQueryParam := c.QueryParam("before")
-		before, err := strconv.Atoi(beforeQueryParam)
+		var rl *witness.RevocationList
+		var err error
+		if beforeQueryParam == "" {
+			rl, err = serv.GM.QueryRL(period-1, period+1, period)
+		} else {
+			before, parseErr := strconv.ParseInt(beforeQueryParam, 10, 64)
+			if parseErr != nil {
+				return parseErr
+			}
+			rl, err = serv.GM.QueryUpdateRL(before, period)
+		}
 		if err != nil {
 			return err
 		}
-
-		after := utils.Period()
-
-		rl, err := serv.GM.RevocationList(int64(before), int64(after))
+		buf, err := codec.Marshal(rl)
 		if err != nil {
 			return err
 		}
-
-		return c.Blob(200, "application/octet-stream", rl)
+		c.Response().Header().Set("Cache-Control", "no-store")
+		return c.Blob(200, "application/octet-stream", buf)
 	}
 }

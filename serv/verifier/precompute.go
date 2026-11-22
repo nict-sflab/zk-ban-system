@@ -1,22 +1,25 @@
 package verifier
 
 import (
+	"context"
 	"fmt"
+	"log"
+	"time"
 
 	"github.com/akakou/zk-ban-system/client/utils"
 	coreverifier "github.com/akakou/zk-ban-system/core/verifier"
 	periodutils "github.com/akakou/zk-ban-system/utils"
 	"github.com/akakou/zk-ban-system/utils/codec"
-	"github.com/labstack/echo/v4"
 )
 
 // authentication returns an immutable snapshot so proof verification can run
 // concurrently while another request refreshes the GM's published context.
-func (serv *VerifierServer) authentication(period int64) (*coreverifier.Verifier, error) {
+func (serv *VerifierServer) authentication(period int64, refresh bool) (*coreverifier.Verifier, error) {
 	serv.Mutex.Lock()
 	defer serv.Mutex.Unlock()
 
-	if serv.Verifier.PreparedVerifyingKey == nil || serv.Verifier.Period != period {
+	if refresh || serv.Verifier.PreparedVerifyingKey == nil || serv.Verifier.Period != period {
+		serv.Verifier.PreparedVerifyingKey = nil
 		buf, err := utils.FetchBinaryWithGET(serv.AuthPrecomputesURL)
 		if err != nil {
 			return nil, err
@@ -36,17 +39,18 @@ func (serv *VerifierServer) authentication(period int64) (*coreverifier.Verifier
 	return &v, nil
 }
 
-func (serv *VerifierServer) AuthRevocationListEndpoint() func(c echo.Context) error {
-	return func(c echo.Context) error {
-		v, err := serv.authentication(periodutils.Period())
+func (serv *VerifierServer) RunPrecomputeDaemon(ctx context.Context, interval time.Duration) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		_, err := serv.authentication(periodutils.Period(), true)
 		if err != nil {
-			return err
+			log.Printf("Failed to refresh authentication precomputes: %v", err)
 		}
-		buf, err := codec.Marshal(v.PreparedVerifyingKey.RevocationList)
-		if err != nil {
-			return err
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
 		}
-		c.Response().Header().Set("Cache-Control", "no-store")
-		return c.Blob(200, "application/octet-stream", buf)
 	}
 }

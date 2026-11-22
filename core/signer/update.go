@@ -8,7 +8,7 @@ import (
 	zkbanw "github.com/akakou/zk-ban/witness"
 )
 
-func RequestUpdate(rl, signer []byte, after int64, gpk []byte, cache ...*SyncState) ([]byte, error) {
+func RequestUpdate(rl, signer []byte, after int64, gpk []byte, cache ...*SyncProofs) ([]byte, error) {
 	var rlObj zkbanw.RevocationList
 	err := codec.Unmarshal(rl, &rlObj)
 	if err != nil {
@@ -33,8 +33,8 @@ func RequestUpdate(rl, signer []byte, after int64, gpk []byte, cache ...*SyncSta
 	if err != nil {
 		return nil, err
 	}
-	var syncState *SyncState
-	if len(cache) > 0 {
+	syncState := &SyncProofs{}
+	if len(cache) > 0 && cache[0] != nil {
 		syncState = cache[0]
 	}
 	proofs, err := syncState.syncProofs(signerObj, gpkObj, rlObj)

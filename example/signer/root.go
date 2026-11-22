@@ -64,15 +64,14 @@ func init() {
 	signCmd.Flags().StringVar(&message, "message", "", "Message")
 	signCmd.Flags().Int64Var(&count, "count", 0, "Count")
 	signCmd.Flags().StringVar(&verifierURL, "url", "http://localhost:8000/verify", "Verifier's URL")
+	signCmd.Flags().StringVar(&gmBase, "base", "http://localhost:8080", "GM's base URL")
 	signCmd.MarkFlagRequired("message")
 	signCmd.MarkFlagRequired("count")
 
 	updateCmd.Flags().StringVar(&gmBase, "base", "http://localhost:8080", "GM's base URL")
 	syncCmd.Flags().StringVar(&gmBase, "base", "http://localhost:8080", "GM's base URL")
-	syncCmd.Flags().StringVar(&verifierURL, "url", "http://localhost:8000/verify", "Verifier's URL")
 
 	daemonCmd.Flags().StringVar(&gmBase, "base", "http://localhost:8080", "GM's base URL")
 	daemonCmd.Flags().Int64Var(&periodLength, "period_len", int64(DEFAULT_PERIOD_LENGTH), "Period length in nanoseconds (must match GM)")
-	daemonCmd.Flags().StringVar(&verifierURL, "url", "http://localhost:8000/verify", "Verifier's URL")
 	daemonCmd.Flags().DurationVar(&syncInterval, "sync_interval", 10*time.Second, "Maximum random wait between sync proof generations")
 }

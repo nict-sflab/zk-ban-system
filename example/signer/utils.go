@@ -35,8 +35,8 @@ func readFile(path string) ([]byte, error) {
 	return buf, nil
 }
 
-func readSyncState() (*coresigner.SyncState, error) {
-	state := &coresigner.SyncState{}
+func readSyncState() (*coresigner.SyncProofs, error) {
+	state := &coresigner.SyncProofs{}
 	buf, err := os.ReadFile(SYNC_PATH)
 	if os.IsNotExist(err) {
 		return state, nil
@@ -50,7 +50,7 @@ func readSyncState() (*coresigner.SyncState, error) {
 	return state, nil
 }
 
-func writeSyncState(state *coresigner.SyncState) error {
+func writeSyncState(state *coresigner.SyncProofs) error {
 	buf, err := codec.Marshal(state)
 	if err != nil {
 		return err

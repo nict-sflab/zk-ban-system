@@ -20,7 +20,7 @@ func (serv *VerifierServer) VerifyEndpoint() func(c echo.Context) error {
 			return err
 		}
 
-		v, err := serv.authentication(period)
+		v, err := serv.authentication(period, false)
 		if err != nil {
 			return err
 		}

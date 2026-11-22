@@ -5,7 +5,11 @@ import (
 
 	corecore "github.com/akakou/zk-ban-system/core"
 	coreverifier "github.com/akakou/zk-ban-system/core/verifier"
+	"github.com/akakou/zk-ban/circuit"
+	"github.com/akakou/zk-ban/snark"
 	zkbanw "github.com/akakou/zk-ban/witness"
+	"github.com/consensys/gnark-crypto/ecc/bls12-381/fr"
+	"github.com/consensys/gnark/frontend"
 )
 
 func (gm *GroupManager[T]) ReadyUpdateVerifyKey(index corecore.KeyIndex) (*PreparedUpdateSnarkVerifier, error) {
@@ -81,10 +85,24 @@ func (gm *GroupManager[T]) PrecomputesForToday(period int64, refresh bool) (*cor
 	if err != nil {
 		return nil, err
 	}
-	// The receiving Verifier reconstructs LinkG16's private prepared inputs.
+	assign := &circuit.SignCircuit{UserSecretKey: 0, Nym: 0, Signature: 0, Message: 0, Period: period}
+	assign.GroupPublicKey.Assign(snark.TwistededwardsCurve, gm.GroupPublicKey.Bytes())
+	protocol, err := frontend.NewWitness(assign, snark.EcCurve.ScalarField(), frontend.PublicOnly())
+	if err != nil {
+		return nil, err
+	}
+	inputs := make([][]fr.Element, len(rl.Entries)+1)
+	inputs[0] = protocol.Vector().(fr.Vector)[1:]
+	for i, entry := range rl.Entries {
+		witness, err := circuit.NewPublicSyncWitness(entry)
+		if err != nil {
+			return nil, err
+		}
+		inputs[i+1] = witness.Vector().(fr.Vector)[1:]
+	}
 	gm.authPrecomputes = &coreverifier.PreparedAuthSnarkVerifier{
-		Period:         period,
-		RevocationList: *rl,
+		Period:       period,
+		PublicInputs: inputs,
 	}
 	return gm.authPrecomputes, nil
 }

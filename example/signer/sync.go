@@ -2,7 +2,6 @@ package main
 
 import (
 	"github.com/akakou/zk-ban-system/client/signer"
-	"github.com/akakou/zk-ban-system/serv/gm"
 	"github.com/akakou/zk-ban/dump"
 	"github.com/spf13/cobra"
 )
@@ -21,7 +20,7 @@ func sync() error {
 	if err != nil {
 		return err
 	}
-	syncErr := signer.Sync(config, gpk, verifierURL, gmBase+gm.REVOCATION_LIST_PATH, state)
+	syncErr := signer.Sync(config, gpk, gmBase, state)
 	if err := writeSyncState(state); err != nil {
 		return err
 	}

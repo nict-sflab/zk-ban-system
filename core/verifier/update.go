@@ -4,33 +4,37 @@ import (
 	"fmt"
 
 	"github.com/akakou/zk-ban-system/core"
-	"github.com/akakou/zk-ban/precomputes"
+	groth16bls "github.com/consensys/gnark/backend/groth16/bls12-381"
 )
 
-// Update prepares the context published by the trusted GM. LinkG16's prepared
-// inputs contain private fields and must be reconstructed by each verifier.
 func (verifier *Verifier) Update(auth *PreparedAuthSnarkVerifier) (*PreparedAuthSnarkVerifier, error) {
-	if auth == nil || len(auth.RevocationList.Entries) == 0 {
-		return nil, fmt.Errorf("missing authentication revocation list")
+	if auth == nil || len(auth.PublicInputs) < 2 || len(auth.PublicInputs[0]) < 3 {
+		return nil, fmt.Errorf("missing authentication precomputes")
 	}
-	vk := verifier.verifierKey
-	if vk == nil {
+	keys := verifier.verifierKeys
+	if keys == nil {
+		vk, ok := (*verifier.VerifyingKey).(*groth16bls.VerifyingKey)
+		if !ok {
+			return nil, fmt.Errorf("LinkG16 requires BLS12-381")
+		}
 		syncKey, err := core.LoadSyncKey(verifier.GroupPublicKey)
 		if err != nil {
 			return nil, err
 		}
-		vk, err = precomputes.NewAuthVerificationKeyBLS12381(*verifier.VerifyingKey, syncKey)
-		if err != nil {
-			return nil, err
+		keys = []*groth16bls.VerifyingKey{vk, syncKey.Groth16}
+	}
+	verifierKeys := make([]*groth16bls.VerifyingKey, len(auth.PublicInputs))
+	verifierKeys[0] = keys[0]
+	for i := 1; i < len(verifierKeys); i++ {
+		verifierKeys[i] = keys[1]
+	}
+	for i, inputs := range auth.PublicInputs {
+		if len(inputs) != len(verifierKeys[i].G1.K)-2 {
+			return nil, fmt.Errorf("invalid authentication input count at instance %d", i)
 		}
 	}
-	inputs, err := vk.PrecomputeVerify(auth.Period, auth.RevocationList, verifier.GroupPublicKey)
-	if err != nil {
-		return nil, err
-	}
 	prepared := *auth
-	prepared.prepared = *inputs
-	verifier.verifierKey = vk
+	verifier.verifierKeys = verifierKeys
 	verifier.PreparedVerifyingKey = &prepared
 	verifier.Period = auth.Period
 	return &prepared, nil
