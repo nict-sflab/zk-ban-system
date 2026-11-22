@@ -28,7 +28,7 @@
 
             nonce = crypto.randomUUID().replaceAll("-", "")
             resultTag.textContent = WAITING_MESSAGE
-            const url = `${BASE}?session=${username}&message=${nonce}`
+            const url = `${BASE}?name=${username}&message=${nonce}`
             location.href = url
         }
 
