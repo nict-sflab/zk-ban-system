@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -37,7 +38,6 @@ func TestSystem(t *testing.T) {
 	gmServ := gmserv.GMServer[string]{GM: g, AuthToken: func(req *core.JoinRequest[string]) (string, error) { return req.Option, nil }}
 	gmEcho := echo.New()
 	gmServ.SetupEchoServer(gmEcho)
-	gmEcho.GET("/bulk_revoke", debug.BulkRevokeEndpoint(&gmServ))
 	gmEcho.GET("/revoke", func(c echo.Context) error {
 		var sig core.Signature
 		if err := codec.UnmarshalBase64(c.QueryParam("signature"), &sig); err != nil {
@@ -95,9 +95,8 @@ func TestSystem(t *testing.T) {
 	require.Error(t, err)
 	_, err = signer.Sign([]byte("hello"), 2, bob, publicKey, verifierHTTP.URL+"/verify", gmHTTP.URL)
 	require.NoError(t, err)
-	_, err = clientutils.FetchBinaryWithGET(verifierHTTP.URL + "/bulk_revoke?T=2&deltaL=9")
-	require.NoError(t, err)
-	_, err = signer.Sign([]byte("after bulk revocation"), 2, bob, publicKey, verifierHTTP.URL+"/verify", gmHTTP.URL)
+	require.NoError(t, debug.RevokeFromCSV(&gmServ, strings.NewReader("k,count\n1,5\n2,4\n"), period.Load()+1))
+	_, err = signer.Sign([]byte("after CSV revocation"), 2, bob, publicKey, verifierHTTP.URL+"/verify", gmHTTP.URL)
 	require.NoError(t, err)
 
 	period.Store(101)

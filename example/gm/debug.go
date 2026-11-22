@@ -4,7 +4,9 @@
 package main
 
 import (
+	"context"
 	"fmt"
+	"log"
 
 	"github.com/akakou/zk-ban-system/core"
 	"github.com/akakou/zk-ban-system/example/gm/debug"
@@ -19,5 +21,9 @@ func authToken() func(t *core.JoinRequest[string]) (string, error) {
 
 func setupEchoServer(e *echo.Echo, gmServ *serv.GMServer[string]) {
 	gmServ.SetupEchoServer(e)
-	e.GET("/bulk_revoke", debug.BulkRevokeEndpoint(gmServ))
+	go func() {
+		if err := debug.RunRevocationDaemon(context.Background(), gmServ, "debug/sample.csv"); err != nil {
+			log.Fatal(err)
+		}
+	}()
 }
