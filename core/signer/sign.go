@@ -12,7 +12,7 @@ import (
 
 func Sign(message []byte, count int64, signer []byte, gpk []byte, rl []byte, cache ...*SyncProofs) ([]byte, error) {
 	var rlObj zkbanw.RevocationList
-	if err := codec.Unmarshal(rl, &rlObj); err != nil {
+	if err := codec.UnmarshalRevocationList(rl, &rlObj); err != nil {
 		return nil, err
 	}
 	prover, err := load.LoadUserBasicKey("sign")

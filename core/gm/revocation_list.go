@@ -10,7 +10,7 @@ func (gm *GroupManager[T]) RevocationList(before, now int64) ([]byte, error) {
 		return nil, err
 	}
 
-	res, err := codec.Marshal(rl)
+	res, err := codec.MarshalRevocationList(rl)
 
 	return res, err
 }

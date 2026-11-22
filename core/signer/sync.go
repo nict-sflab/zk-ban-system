@@ -22,7 +22,7 @@ func Sync(signer, gpk, rl []byte, state *SyncProofs) error {
 		return err
 	}
 	var rlObj zkbanw.RevocationList
-	if err := codec.Unmarshal(rl, &rlObj); err != nil {
+	if err := codec.UnmarshalRevocationList(rl, &rlObj); err != nil {
 		return err
 	}
 	groupKey, err := zkbanw.GroupPublicKeyFromBytes(gpk)

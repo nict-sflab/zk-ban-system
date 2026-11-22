@@ -10,7 +10,7 @@ import (
 
 func RequestUpdate(rl, signer []byte, after int64, gpk []byte, cache ...*SyncProofs) ([]byte, error) {
 	var rlObj zkbanw.RevocationList
-	err := codec.Unmarshal(rl, &rlObj)
+	err := codec.UnmarshalRevocationList(rl, &rlObj)
 	if err != nil {
 		return nil, err
 	}

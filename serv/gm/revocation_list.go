@@ -27,7 +27,7 @@ func (serv *GMServer[T]) RevocationList() func(c echo.Context) error {
 		if err != nil {
 			return err
 		}
-		buf, err := codec.Marshal(rl)
+		buf, err := codec.MarshalRevocationList(rl)
 		if err != nil {
 			return err
 		}

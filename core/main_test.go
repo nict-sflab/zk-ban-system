@@ -53,7 +53,7 @@ func TestAll(t *testing.T) {
 	sign := func(state []byte, context *verifier.PreparedAuthSnarkVerifier) *core.Signature {
 		list, err := g.QueryRL(context.Period-1, context.Period+1, context.Period)
 		require.NoError(t, err)
-		rl, err := codec.Marshal(list)
+		rl, err := codec.MarshalRevocationList(list)
 		require.NoError(t, err)
 		raw, err := signer.Sign([]byte("hello"), 1, state, gpk.Bytes(), rl)
 		require.NoError(t, err)
@@ -93,7 +93,7 @@ func TestAll(t *testing.T) {
 	require.Error(t, v.Verify(bobSig, 1))
 	list, err := g.QueryRL(0, 2, 1)
 	require.NoError(t, err)
-	rl, err := codec.Marshal(list)
+	rl, err := codec.MarshalRevocationList(list)
 	require.NoError(t, err)
 	_, err = signer.Sign([]byte("hello"), 2, alice, gpk.Bytes(), rl)
 	require.Error(t, err)
