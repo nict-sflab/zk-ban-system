@@ -24,21 +24,27 @@ var daemonCmd = &cobra.Command{
 		dump.KeyPath = KeyPath + "/"
 		utils.PeriodUnit = time.Duration(periodLength)
 		for {
-			r, err := rand.Int(rand.Reader, big.NewInt(int64(syncInterval)))
+			bigSyncInterval := big.NewInt(int64(syncInterval))
+			r, err := rand.Int(rand.Reader, bigSyncInterval)
 			if err != nil {
 				return err
 			}
-			timer := time.NewTimer(time.Duration(r.Int64()))
+			randomTime := time.Duration(r.Int64())
+			timer := time.NewTimer(randomTime)
 			select {
 			case <-cmd.Context().Done():
 				timer.Stop()
 				return cmd.Context().Err()
 			case <-timer.C:
 			}
-			if err := sync(); err != nil {
+
+			err = sync()
+			if err != nil {
 				fmt.Println(err)
 			}
-			if err := update(); err != nil {
+
+			err = update()
+			if err != nil {
 				fmt.Println(err)
 			}
 		}
