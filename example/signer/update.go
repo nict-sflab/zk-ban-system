@@ -13,8 +13,6 @@ import (
 )
 
 func update() error {
-	dump.KeyPath = KeyPath + "/"
-
 	config, err := readFile(SIGNER_PATH)
 	if err != nil {
 		return err
@@ -55,6 +53,7 @@ var updateCmd = &cobra.Command{
 	Use:   "update",
 	Short: "Update process in zk-ban",
 	Run: func(cmd *cobra.Command, args []string) {
+		dump.KeyPath = KeyPath + "/"
 		err := update()
 		if err != nil {
 			log.Fatal(err)

@@ -6,7 +6,7 @@ import (
 	"github.com/akakou/zk-ban-system/utils"
 )
 
-func RequestUpdate(signer, gpk []byte, url string, cache ...*coresigner.SyncProofs) ([]byte, error) {
+func RequestUpdate(signer, gpk []byte, url string, cache ...*coresigner.SyncState) ([]byte, error) {
 	now := utils.Period()
 	state, err := coresigner.LoadState(signer, now)
 	if err != nil {
@@ -27,11 +27,15 @@ func RequestUpdate(signer, gpk []byte, url string, cache ...*coresigner.SyncProo
 
 	cred, err := signerutils.FetchBase64WithPOST(req, url)
 	if err != nil {
-		rl, err := FetchRevocationList(url, state.Period)
+		syncState := &coresigner.SyncState{}
+		if len(cache) > 0 && cache[0] != nil {
+			syncState = cache[0]
+		}
+		proofs, err := Sync(signer, gpk, url, "update", syncState, state.Period)
 		if err != nil {
 			return nil, err
 		}
-		req, err := coresigner.RequestUpdate(rl, signer, after, gpk, cache...)
+		req, err := coresigner.RequestUpdate(signer, after, gpk, proofs)
 		if err != nil {
 			return nil, err
 		}

@@ -7,7 +7,6 @@ import (
 )
 
 func sync() error {
-	dump.KeyPath = KeyPath + "/"
 	config, err := readFile(SIGNER_PATH)
 	if err != nil {
 		return err
@@ -20,17 +19,19 @@ func sync() error {
 	if err != nil {
 		return err
 	}
-	syncErr := signer.Sync(config, gpk, gmBase, state)
+	_, syncErr := signer.Sync(config, gpk, gmBase, "switch", state)
 	if err := writeSyncState(state); err != nil {
 		return err
 	}
 	return syncErr
 }
 
-var syncCmd = &cobra.Command{
-	Use:   "sync",
-	Short: "Prepare and cache sync proofs for signing and credential updates",
+var switchCmd = &cobra.Command{
+	Use:     "switch",
+	Aliases: []string{"sync"},
+	Short:   "Cache sync proofs for revocations from the previous period",
 	RunE: func(cmd *cobra.Command, args []string) error {
+		dump.KeyPath = KeyPath + "/"
 		return sync()
 	},
 }

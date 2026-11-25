@@ -50,12 +50,19 @@ func TestAll(t *testing.T) {
 		return state
 	}
 	alice, bob := join("alice"), join("bob")
+	requestUpdate := func(list *witness.RevocationList, state []byte, after int64) ([]byte, error) {
+		proofs, err := signer.Sync(state, gpk.Bytes(), *list, nil)
+		if err != nil {
+			return nil, err
+		}
+		return signer.RequestUpdate(state, after, gpk.Bytes(), proofs)
+	}
 	sign := func(state []byte, context *verifier.PreparedAuthSnarkVerifier) *core.Signature {
-		list, err := g.QueryRL(context.Period-1, context.Period+1, context.Period)
+		list, err := g.QueryAuthRL(context.Period)
 		require.NoError(t, err)
-		rl, err := codec.MarshalRevocationList(list)
+		proofs, err := signer.Sync(state, gpk.Bytes(), *list, nil)
 		require.NoError(t, err)
-		raw, err := signer.Sign([]byte("hello"), 1, state, gpk.Bytes(), rl)
+		raw, err := signer.Sign([]byte("hello"), 1, state, gpk.Bytes(), proofs)
 		require.NoError(t, err)
 		var sig core.Signature
 		require.NoError(t, codec.Unmarshal(raw, &sig))
@@ -77,9 +84,9 @@ func TestAll(t *testing.T) {
 	// Precomputation before a same-period revocation must not freeze updates.
 	_, err = g.ReadyUpdateVerifyKey(core.KeyIndex{First: 3, Second: 1})
 	require.NoError(t, err)
-	oldRL, err := g.RevocationList(1, 3)
+	oldRL, err := g.QueryUpdateRL(1, 3)
 	require.NoError(t, err)
-	staleUpdate, err := signer.RequestUpdate(oldRL, alice, 3, gpk.Bytes())
+	staleUpdate, err := requestUpdate(oldRL, alice, 3)
 	require.NoError(t, err)
 	_, err = g.DB.Client.Revocation.Create().
 		SetNym(aliceSig.Signature.Commit.Nym.Bytes()).
@@ -91,11 +98,9 @@ func TestAll(t *testing.T) {
 	require.NoError(t, err)
 	require.Error(t, v.Verify(aliceSig, 1))
 	require.Error(t, v.Verify(bobSig, 1))
-	list, err := g.QueryRL(0, 2, 1)
+	list, err := g.QueryAuthRL(1)
 	require.NoError(t, err)
-	rl, err := codec.MarshalRevocationList(list)
-	require.NoError(t, err)
-	_, err = signer.Sign([]byte("hello"), 2, alice, gpk.Bytes(), rl)
+	_, err = signer.Sync(alice, gpk.Bytes(), *list, nil)
 	require.Error(t, err)
 	require.NoError(t, v.Verify(sign(bob, auth), 1))
 	var stale core.UpdateRequest
@@ -103,11 +108,11 @@ func TestAll(t *testing.T) {
 	_, err = g.UpdateCredential(&stale, 3)
 	require.Error(t, err)
 
-	updateRL, err := g.RevocationList(1, 2)
+	updateRL, err := g.QueryUpdateRL(1, 2)
 	require.NoError(t, err)
-	_, err = signer.RequestUpdate(updateRL, alice, 2, gpk.Bytes())
+	_, err = requestUpdate(updateRL, alice, 2)
 	require.NoError(t, err)
-	request, err := signer.RequestUpdate(updateRL, bob, 2, gpk.Bytes())
+	request, err := requestUpdate(updateRL, bob, 2)
 	require.NoError(t, err)
 	var update core.UpdateRequest
 	require.NoError(t, codec.Unmarshal(request, &update))
@@ -126,7 +131,7 @@ func TestAll(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, credential, found)
 
-	reused, err := signer.RequestUpdate(updateRL, bob, 3, gpk.Bytes())
+	reused, err := requestUpdate(updateRL, bob, 3)
 	require.NoError(t, err)
 	require.NoError(t, codec.Unmarshal(reused, &update))
 	_, err = g.UpdateCredential(&update, 3)
@@ -135,9 +140,9 @@ func TestAll(t *testing.T) {
 	require.NoError(t, err)
 	bob, err = signer.SetCredential(rawCredential, 2, bob)
 	require.NoError(t, err)
-	nextRL, err := g.RevocationList(2, 3)
+	nextRL, err := g.QueryUpdateRL(2, 3)
 	require.NoError(t, err)
-	request, err = signer.RequestUpdate(nextRL, bob, 3, gpk.Bytes())
+	request, err = requestUpdate(nextRL, bob, 3)
 	require.NoError(t, err)
 	require.NoError(t, codec.Unmarshal(request, &update))
 	_, err = g.UpdateCredential(&update, 3)

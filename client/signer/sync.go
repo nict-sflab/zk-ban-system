@@ -1,29 +1,42 @@
 package signer
 
 import (
+	"slices"
+
+	zkban "github.com/akakou/zk-ban"
 	coresigner "github.com/akakou/zk-ban-system/core/signer"
 	periodutils "github.com/akakou/zk-ban-system/utils"
+	"github.com/akakou/zk-ban-system/utils/codec"
+	"github.com/akakou/zk-ban/witness"
 )
 
-func Sync(signer, gpk []byte, gmURL string, state *coresigner.SyncProofs) error {
-	rl, err := FetchRevocationList(gmURL)
+func Sync(signer, gpk []byte, gmURL, mode string, state *coresigner.SyncState, before ...int64) ([]*zkban.SyncProof, error) {
+	if state == nil {
+		state = &coresigner.SyncState{}
+	}
+	period := periodutils.Period()
+	if mode == "auth" && (state.Period != period || len(state.PreviousProofs) == 0) {
+		if _, err := Sync(signer, gpk, gmURL, "switch", state); err != nil {
+			return nil, err
+		}
+	}
+	data, err := FetchRevocationList(gmURL, mode, before...)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if err := coresigner.Sync(signer, gpk, rl, state); err != nil {
-		return err
+	var rl witness.RevocationList
+	if err := codec.UnmarshalRevocationList(data, &rl); err != nil {
+		return nil, err
 	}
-	now := periodutils.Period()
-	signerObj, err := coresigner.LoadState(signer, now)
+	proofs, err := coresigner.Sync(signer, gpk, rl, state)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if signerObj.Period > now || signerObj.NextCredential != nil {
-		return nil
+	if mode == "switch" {
+		state.Period = period
+		state.PreviousProofs = proofs
+	} else if mode == "auth" {
+		proofs = slices.Concat(state.PreviousProofs, proofs)
 	}
-	rl, err = FetchRevocationList(gmURL, signerObj.Period)
-	if err != nil {
-		return err
-	}
-	return coresigner.Sync(signer, gpk, rl, state)
+	return proofs, nil
 }

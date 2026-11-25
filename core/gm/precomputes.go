@@ -81,7 +81,7 @@ func (gm *GroupManager[T]) PrecomputesForToday(period int64, refresh bool) (*cor
 	// A failed rebuild must not leave the old revocation context available.
 	gm.authPrecomputes = nil
 
-	rl, err := gm.QueryRL(period-1, period+1, period)
+	rl, err := gm.QueryAuthRL(period)
 	if err != nil {
 		return nil, err
 	}

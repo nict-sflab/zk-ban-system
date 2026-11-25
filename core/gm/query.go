@@ -13,6 +13,18 @@ type revocationListKey struct {
 	before, after, signedThrough int64
 }
 
+func (gm *GroupManager[T]) QueryAuthRL(period int64) (*witness.RevocationList, error) {
+	previous, err := gm.QueryRL(period-1, period, period)
+	if err != nil {
+		return nil, err
+	}
+	current, err := gm.QueryRL(period, period+1, period)
+	if err != nil {
+		return nil, err
+	}
+	return &witness.RevocationList{Entries: append(previous.Entries, current.Entries...)}, nil
+}
+
 func (gm *GroupManager[T]) QueryUpdateRL(before, now int64) (*witness.RevocationList, error) {
 	if before > now {
 		return nil, fmt.Errorf("credential period %d is after current period %d", before, now)

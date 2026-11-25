@@ -79,9 +79,11 @@ func TestSystem(t *testing.T) {
 	require.Equal(t, gpk.Bytes(), publicKey)
 	_, err = signer.Sign([]byte("hello"), 1, alice, publicKey, verifierHTTP.URL+"/verify", gmHTTP.URL)
 	require.NoError(t, err)
-	rl, err := signer.FetchRevocationList(gmHTTP.URL)
+	list, err := g.QueryAuthRL(period.Load())
 	require.NoError(t, err)
-	raw, err := coresigner.Sign([]byte("revoke me"), 1, alice, publicKey, rl)
+	proofs, err := coresigner.Sync(alice, publicKey, *list, nil)
+	require.NoError(t, err)
+	raw, err := coresigner.Sign([]byte("revoke me"), 1, alice, publicKey, proofs)
 	require.NoError(t, err)
 	var sig core.Signature
 	require.NoError(t, codec.Unmarshal(raw, &sig))

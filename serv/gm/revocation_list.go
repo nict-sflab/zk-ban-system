@@ -1,6 +1,7 @@
 package gm
 
 import (
+	"net/http"
 	"strconv"
 
 	"github.com/akakou/zk-ban-system/utils"
@@ -12,17 +13,21 @@ import (
 func (serv *GMServer[T]) RevocationList() func(c echo.Context) error {
 	return func(c echo.Context) error {
 		period := utils.Period()
-		beforeQueryParam := c.QueryParam("before")
 		var rl *witness.RevocationList
 		var err error
-		if beforeQueryParam == "" {
-			rl, err = serv.GM.QueryRL(period-1, period+1, period)
-		} else {
-			before, parseErr := strconv.ParseInt(beforeQueryParam, 10, 64)
+		switch c.QueryParam("mode") {
+		case "switch":
+			rl, err = serv.GM.QueryRL(period-1, period, period)
+		case "auth":
+			rl, err = serv.GM.QueryRL(period, period+1, period)
+		case "update":
+			before, parseErr := strconv.ParseInt(c.QueryParam("before"), 10, 64)
 			if parseErr != nil {
 				return parseErr
 			}
 			rl, err = serv.GM.QueryUpdateRL(before, period)
+		default:
+			return echo.NewHTTPError(http.StatusBadRequest, "mode must be switch, update or auth")
 		}
 		if err != nil {
 			return err

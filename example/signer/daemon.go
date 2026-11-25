@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"fmt"
 	"math/big"
@@ -12,41 +13,64 @@ import (
 )
 
 var periodLength int64
-var syncInterval time.Duration
+var updateInterval time.Duration
 
 var daemonCmd = &cobra.Command{
 	Use:   "daemon",
-	Short: "Generate sync proofs and update credentials in the background",
+	Short: "Run switch at period boundaries and update credentials at random intervals",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		if periodLength <= 0 || syncInterval <= 0 {
-			return fmt.Errorf("period_len and sync_interval must be positive")
+		if periodLength <= 0 || updateInterval <= 0 {
+			return fmt.Errorf("period_len and update_interval must be positive")
 		}
 		dump.KeyPath = KeyPath + "/"
 		utils.PeriodUnit = time.Duration(periodLength)
-		for {
-			bigSyncInterval := big.NewInt(int64(syncInterval))
-			r, err := rand.Int(rand.Reader, bigSyncInterval)
-			if err != nil {
-				return err
-			}
-			randomTime := time.Duration(r.Int64())
-			timer := time.NewTimer(randomTime)
-			select {
-			case <-cmd.Context().Done():
-				timer.Stop()
-				return cmd.Context().Err()
-			case <-timer.C:
-			}
+		ctx, cancel := context.WithCancel(cmd.Context())
+		defer cancel()
+		done := make(chan error, 2)
+		go func() {
+			maxWait := big.NewInt(int64(updateInterval))
+			for {
+				r, err := rand.Int(rand.Reader, maxWait)
+				if err != nil {
+					done <- err
+					return
+				}
+				timer := time.NewTimer(time.Duration(r.Int64()))
+				select {
+				case <-ctx.Done():
+					timer.Stop()
+					done <- ctx.Err()
+					return
+				case <-timer.C:
+				}
 
-			err = sync()
-			if err != nil {
-				fmt.Println(err)
+				err = update()
+				if err != nil {
+					fmt.Println(err)
+				}
 			}
+		}()
+		go func() {
+			for {
+				wait := utils.PeriodUnit - time.Duration(time.Now().UnixNano()%periodLength)
+				timer := time.NewTimer(wait)
+				select {
+				case <-ctx.Done():
+					timer.Stop()
+					done <- ctx.Err()
+					return
+				case <-timer.C:
+				}
 
-			err = update()
-			if err != nil {
-				fmt.Println(err)
+				err := sync()
+				if err != nil {
+					fmt.Println(err)
+				}
 			}
-		}
+		}()
+		err := <-done
+		cancel()
+		<-done
+		return err
 	},
 }
