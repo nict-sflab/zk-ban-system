@@ -74,13 +74,12 @@ func RevokeFromCSV[T any](gmServ *serv.GMServer[T], input io.Reader, period int6
 }
 
 func RunRevocationDaemon[T any](ctx context.Context, gmServ *serv.GMServer[T], path string) error {
-	lead := min(time.Second, utils.PeriodUnit/10)
-	for period := utils.Period() + 1; ; period++ {
-		start := time.Unix(0, period*int64(utils.PeriodUnit))
-		timer := time.NewTimer(time.Until(start.Add(-lead)))
+	period := utils.Period() - 1
+	timer := time.NewTimer(0)
+	defer timer.Stop()
+	for {
 		select {
 		case <-ctx.Done():
-			timer.Stop()
 			return ctx.Err()
 		case <-timer.C:
 		}
@@ -94,5 +93,8 @@ func RunRevocationDaemon[T any](ctx context.Context, gmServ *serv.GMServer[T], p
 			return fmt.Errorf("revoke for period %d: %w", period, err)
 		}
 		log.Printf("CSV revocations ready for period %d", period)
+		period = utils.Period() + 1
+		start := time.Unix(0, period*int64(utils.PeriodUnit))
+		timer.Reset(time.Until(start))
 	}
 }
