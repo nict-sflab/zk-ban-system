@@ -40,7 +40,8 @@
             try {
                 const response = await axios.get("/auth", {params: {nonce}})
                 resultTag.textContent = response.data
-                stop()
+
+                if (response.data === "OK") stop()
 
             } catch (error) {
                 resultTag.textContent = FAILED_MESSAGE
