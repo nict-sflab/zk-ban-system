@@ -16,6 +16,9 @@ func (verifier *Verifier) Verify(signature *corecore.Signature, period int64) er
 	if signature == nil || signature.Signature == nil || signature.Signature.Commit == nil || signature.Signature.Commit.Nym == nil || signature.Signature.Commit.Sigma == nil || signature.Signature.Proof == nil {
 		return fmt.Errorf("incomplete signature")
 	}
+	if err := signature.ValidateNym(); err != nil {
+		return err
+	}
 	inputs := slices.Clone(verifier.PreparedVerifyingKey.PublicInputs)
 	inputs[0] = slices.Clone(inputs[0])
 	inputs[0][0].SetBigInt(&signature.Signature.Commit.Nym.Int)

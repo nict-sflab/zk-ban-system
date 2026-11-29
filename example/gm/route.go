@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net/http"
 	"strconv"
 
 	corecore "github.com/akakou/zk-ban-system/core"
@@ -20,6 +21,10 @@ func RevokeEndpoint[T any](gmServ *serv.GMServer[T]) func(c echo.Context) error 
 		err := codec.UnmarshalBase64(revoked, &signature)
 		if err != nil {
 			return err
+		}
+
+		if err := signature.ValidateNym(); err != nil {
+			return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 		}
 
 		p, err := strconv.Atoi(signPeriod)

@@ -2,6 +2,7 @@ package core_test
 
 import (
 	"encoding/base64"
+	"math/big"
 	"testing"
 
 	"github.com/akakou/zk-ban-system/core"
@@ -11,7 +12,9 @@ import (
 	"github.com/akakou/zk-ban-system/internal/testutil"
 	"github.com/akakou/zk-ban-system/utils/codec"
 	"github.com/akakou/zk-ban/load"
+	"github.com/akakou/zk-ban/primitives"
 	"github.com/akakou/zk-ban/witness"
+	"github.com/consensys/gnark-crypto/ecc/bls12-381/fr"
 	"github.com/stretchr/testify/require"
 )
 
@@ -70,6 +73,21 @@ func TestAll(t *testing.T) {
 	}
 	aliceSig, bobSig := sign(alice, auth), sign(bob, auth)
 	require.NoError(t, v.Verify(aliceSig, 1))
+	require.NoError(t, v.Verify(bobSig, 1))
+	// Reject non-canonical nyms before reducing the public inputs modulo q.
+	originalNym := bobSig.Signature.Commit.Nym
+	for _, nym := range []*big.Int{
+		new(big.Int).Sub(&originalNym.Int, fr.Modulus()),
+		new(big.Int).Add(&originalNym.Int, fr.Modulus()),
+	} {
+		bobSig.Signature.Commit.Nym = &primitives.BigInt{Int: *nym}
+		wire, err := codec.Marshal(bobSig)
+		require.NoError(t, err)
+		var received core.Signature
+		require.NoError(t, codec.Unmarshal(wire, &received))
+		require.ErrorContains(t, v.Verify(&received, 1), "invalid nym")
+	}
+	bobSig.Signature.Commit.Nym = originalNym
 	require.NoError(t, v.Verify(bobSig, 1))
 	tampered := *bobSig
 	tampered.Message = []byte("changed")
