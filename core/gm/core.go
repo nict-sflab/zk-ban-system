@@ -1,8 +1,12 @@
 package gm
 
 import (
+	"sync"
+
 	corecore "github.com/akakou/zk-ban-system/core"
+	coreverifier "github.com/akakou/zk-ban-system/core/verifier"
 	"github.com/akakou/zk-ban/load"
+	"github.com/akakou/zk-ban/precomputes"
 	zkbanw "github.com/akakou/zk-ban/witness"
 	"github.com/consensys/gnark/backend/groth16"
 )
@@ -11,23 +15,24 @@ type GroupManager[T any] struct {
 	GroupSecretKey         zkbanw.GroupSecretKey
 	GroupPublicKey         zkbanw.GroupPublicKey
 	JoinVerifyKey          *groth16.VerifyingKey
-	VerifierKeys           corecore.SizedVerifyingKeys
+	UpdateVerifyKey        *precomputes.PreparedUpdateRequestVerifyingKey
 	PreparedSnarkVerifiers map[corecore.KeyIndex]*PreparedUpdateSnarkVerifier
 	DB                     *DB
+	updateMu               sync.Mutex
+	authMu                 sync.Mutex
+	authPrecomputes        *coreverifier.PreparedAuthSnarkVerifier
+	rlMu                   sync.Mutex
+	rlVersion              uint64
+	revocationLists        map[revocationListKey]zkbanw.RevocationList
 }
 
 func Default[T any](gsk []byte, dbConfig *DBConfig) (*GroupManager[T], error) {
-	db, err := NewDB(dbConfig)
-	if err != nil {
-		return nil, err
-	}
-
 	joinVerifierKey, err := load.LoadBasicGroupManagerKey("join")
 	if err != nil {
 		return nil, err
 	}
 
-	updateVerifierKeys, err := load.LoadGroupManagerUpdateKeys()
+	updateVerifyKey, err := load.LoadBasicGroupManagerKey("update")
 	if err != nil {
 		return nil, err
 	}
@@ -38,12 +43,25 @@ func Default[T any](gsk []byte, dbConfig *DBConfig) (*GroupManager[T], error) {
 	}
 
 	gpk := gskw.Public()
+	groupKey := &zkbanw.GroupPublicKey{PublicKey: gpk}
+	syncKey, err := corecore.LoadSyncKey(groupKey)
+	if err != nil {
+		return nil, err
+	}
+	updateVerifier, err := precomputes.NewUpdateVerificationKeyBLS12381(*updateVerifyKey, syncKey)
+	if err != nil {
+		return nil, err
+	}
+	db, err := NewDB(dbConfig)
+	if err != nil {
+		return nil, err
+	}
 
 	g := GroupManager[T]{
-		GroupSecretKey:         zkbanw.GroupSecretKey{gskw},
-		GroupPublicKey:         zkbanw.GroupPublicKey{gpk},
+		GroupSecretKey:         *gskw,
+		GroupPublicKey:         *groupKey,
 		JoinVerifyKey:          joinVerifierKey,
-		VerifierKeys:           updateVerifierKeys,
+		UpdateVerifyKey:        updateVerifier,
 		PreparedSnarkVerifiers: make(map[corecore.KeyIndex]*PreparedUpdateSnarkVerifier),
 		DB:                     db,
 	}

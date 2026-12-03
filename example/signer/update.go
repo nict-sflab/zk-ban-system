@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/base64"
 	"fmt"
 	"log"
@@ -12,8 +13,6 @@ import (
 )
 
 func update() error {
-	dump.KeyPath = KeyPath + "/"
-
 	config, err := readFile(SIGNER_PATH)
 	if err != nil {
 		return err
@@ -24,14 +23,19 @@ func update() error {
 		return err
 	}
 
-	rl, err := signer.FetchRevocationList(config, gmBase+gm.REVOCATION_LIST_PATH)
+	state, err := readSyncState()
 	if err != nil {
 		return err
 	}
-
-	res, err := signer.RequestUpdate(config, rl, gpk, gmBase+gm.UPDATE_CREDENTIAL_PATH)
-	if err != nil {
+	res, updateErr := signer.RequestUpdate(config, gpk, gmBase+gm.UPDATE_CREDENTIAL_PATH, state)
+	if err := writeSyncState(state); err != nil {
 		return err
+	}
+	if updateErr != nil {
+		return updateErr
+	}
+	if bytes.Equal(config, res) {
+		return nil
 	}
 
 	err = writeFile(res, SIGNER_PATH)
@@ -49,6 +53,7 @@ var updateCmd = &cobra.Command{
 	Use:   "update",
 	Short: "Update process in zk-ban",
 	Run: func(cmd *cobra.Command, args []string) {
+		dump.KeyPath = KeyPath + "/"
 		err := update()
 		if err != nil {
 			log.Fatal(err)

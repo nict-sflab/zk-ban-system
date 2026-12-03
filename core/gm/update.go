@@ -2,7 +2,6 @@ package gm
 
 import (
 	"encoding/base64"
-	"fmt"
 
 	"github.com/akakou/zk-ban-system/core"
 	"github.com/akakou/zk-ban-system/core/gm/ent/updateticket"
@@ -13,7 +12,13 @@ var ErrAlreadyIssueCredential = errors.New("already issue credential")
 var ErrCredentialNotFound = errors.New("ent: credential not found")
 var ErrTicketAlreadyUsed = errors.New("ticket already has benn used")
 
-func (gm *GroupManager[T]) UpdateCredential(req *core.UpdateRequest, after int64) (string, error) {
+func (gm *GroupManager[T]) UpdateCredential(req *core.UpdateRequest, now int64) (string, error) {
+	if req == nil || req.UpdateRequest == nil || req.UpdateRequest.PublicKey == nil || req.UpdateRequest.PublicKey.Number == nil {
+		return "", errors.New("missing update public key")
+	}
+	if req.Before > now {
+		return "", errors.New("credential period is after current period")
+	}
 	registeredCred, err := gm.queryAlreadyRegisteredCredential(req.UpdateRequest.PublicKey.Number.Bytes())
 	if err != nil {
 		return "", err
@@ -23,8 +28,8 @@ func (gm *GroupManager[T]) UpdateCredential(req *core.UpdateRequest, after int64
 		return registeredCred, nil
 	}
 
-	if after == req.Before {
-		return "", errors.New("no update")
+	if req.UpdateRequest.Proof == nil || req.UpdateRequest.UpdateTicket == nil || req.UpdateRequest.UpdateTicket.Number == nil {
+		return "", errors.New("missing update proof or ticket")
 	}
 
 	ticketExist := gm.DB.Client.UpdateTicket.Query().
@@ -36,24 +41,16 @@ func (gm *GroupManager[T]) UpdateCredential(req *core.UpdateRequest, after int64
 	}
 
 	index := core.KeyIndex{
-		First:  after,
+		First:  now,
 		Second: req.Before,
 	}
 
-	verifier, hasVerifier := gm.PreparedSnarkVerifiers[index]
-
-	if !hasVerifier {
-		fmt.Println("precomputing...")
-
-		verifier, err = gm.ReadyUpdateVerifyKey(index)
-		if err != nil {
-			return "", err
-		}
-	} else {
-		fmt.Println("use precomputed !")
+	verifier, err := gm.ReadyUpdateVerifyKey(index)
+	if err != nil {
+		return "", err
 	}
 
-	err = verifier.VerifierKey.VerifyPrepared(verifier.Prepared, req.UpdateRequest, after, req.Before)
+	err = gm.UpdateVerifyKey.VerifyPrepared(verifier.Prepared, req.UpdateRequest)
 	if err != nil {
 		return "", err
 	}

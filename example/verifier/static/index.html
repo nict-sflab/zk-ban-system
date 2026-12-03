@@ -1,32 +1,53 @@
 <link rel="stylesheet" href="./mvp.css"> 
 <script src="./axios.min.js"></script>
+<script src="./bench.js"></script>
 
 <main>
     <h1>This is authentication demo of the zk-ban</h1>
     
-    <h3>Message</h3>
-    <input id="message" type="text" placeholder="hello"></input>
-    <button onclick="run()">Generate Link</button>
+    <h3>Log in</h3>
+    <input id="name" type="text" pattern="^[0-9a-zA-Z]+$" placeholder="user name">
+    <button onclick="run()">Log in</button>
+    <p id="result" role="status"></p>
 
-    <br>
-    
-    <h3>Generated Link: </h3>
-    <a href="" id="auth" hidden="true">Click here</a>
-    
     <script>
         const BASE = "zk-ban://zk-ban"
+
+        const FAILED_MESSAGE = "Failed to check authentication."
+        const WAITING_MESSAGE = "Return here after signing to check authentication."
+        let nonce
         
-        function run() {
-            const authLinkTag = document.getElementById("auth")
-            const messageInputTag = document.getElementById("message")
-            const message = messageInputTag.value
-            if (!message) {
-                message = "hello"
+        const resultTag = document.getElementById("result")
+        const nameTag = document.getElementById("name")
+        const run = () => {
+            start()
+            const username = nameTag.value
+            if (!username) {
+                return
             }
-            
-            const url = `${BASE}?&message=${message}`
-            authLinkTag.href = url
-            authLinkTag.hidden = false
+
+            nonce = crypto.randomUUID().replaceAll("-", "")
+            resultTag.textContent = WAITING_MESSAGE
+            const url = `${BASE}?name=${username}&message=${nonce}`
+            location.href = url
         }
+
+        const check  = async () =>  {
+            if (!nonce) {
+                return
+            }
+
+            try {
+                const response = await axios.get("/auth", {params: {nonce}})
+                resultTag.textContent = response.data
+
+                if (response.data === "OK") stop()
+
+            } catch (error) {
+                resultTag.textContent = FAILED_MESSAGE
+            }
+        }
+
+        window.addEventListener("focus", check)
     </script>
 </main>

@@ -1,10 +1,13 @@
 package main
 
 import (
+	"context"
 	"log"
+	"time"
 
 	signer "github.com/akakou/zk-ban-system/client/signer"
 	core "github.com/akakou/zk-ban-system/core/verifier"
+	gmserv "github.com/akakou/zk-ban-system/serv/gm"
 	serv "github.com/akakou/zk-ban-system/serv/verifier"
 	"github.com/akakou/zk-ban-system/utils"
 	"github.com/akakou/zk-ban/dump"
@@ -33,21 +36,21 @@ func main() {
 		log.Fatal(err)
 	}
 
-	verifierServ := serv.VerifierServer{
-		Verifier: &core.Verifier{
+	verifierServ := serv.NewVerifierServer(
+		&core.Verifier{
 			GroupPublicKey: gpk,
 			VerifyingKey:   verifierKey,
 		},
-	}
-
-	period := utils.Period()
-	verifierServ.Verifier.Update(period)
+		"http://localhost:8080"+gmserv.AUTH_PRECOMPUTES_PATH,
+	)
 
 	e := echo.New()
 
 	e.Static("/", "./static")
+	e.Static("/admin", "../gm/static")
 
 	verifierServ.SetupEchoServer(e)
+	go verifierServ.RunPrecomputeDaemon(context.Background(), 10*time.Second)
 	e.Debug = true
 	e.Use(middleware.Logger())
 	e.Start(":8000")

@@ -1,151 +1,119 @@
 package zkbansystem
 
 import (
-	"bytes"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/akakou/zk-ban-system/client/signer"
+	clientutils "github.com/akakou/zk-ban-system/client/utils"
 	"github.com/akakou/zk-ban-system/core"
 	"github.com/akakou/zk-ban-system/core/gm"
+	coresigner "github.com/akakou/zk-ban-system/core/signer"
 	coreverifier "github.com/akakou/zk-ban-system/core/verifier"
+	"github.com/akakou/zk-ban-system/example/gm/debug"
+	"github.com/akakou/zk-ban-system/internal/testutil"
 	gmserv "github.com/akakou/zk-ban-system/serv/gm"
 	"github.com/akakou/zk-ban-system/serv/verifier"
 	"github.com/akakou/zk-ban-system/utils"
-	"github.com/akakou/zk-ban/dump"
+	"github.com/akakou/zk-ban-system/utils/codec"
 	"github.com/akakou/zk-ban/load"
-	"github.com/akakou/zk-ban/witness"
 	"github.com/labstack/echo/v4"
-	"github.com/labstack/echo/v4/middleware"
+	"github.com/stretchr/testify/require"
 )
 
-const SLEEP_TIME = 3
-
-var period = 1
-
-func today() int64 {
-	return int64(period)
-}
-
-func passDay() {
-	period += 1
-}
-
-func TestMain(t *testing.T) {
-	utils.Period = today
-	dump.KeyPath = "./dump/"
-
-	gsk, _, err := witness.RandomGroupKeyPair()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	g, err := gm.Default[string](gsk.Bytes(), &gm.DBConfig{
-		Type:   "sqlite3",
-		Config: "file::memory:?cache=shared&_fk=1",
-	})
-
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	gmServ := gmserv.GMServer[string]{
-		GM: g,
-		AuthToken: func(t *core.JoinRequest[string]) (string, error) {
-			return t.Option, nil
-		},
-	}
-
-	e := echo.New()
-	e.Use(middleware.Logger())
-
-	gmServ.SetupEchoServer(e)
-
-	verifierKey, err := load.LoadBasicGroupManagerKey("sign")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	v, err := coreverifier.DefaultVerifier(
-		&g.GroupPublicKey,
-		verifierKey,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	verifierServ := verifier.VerifierServer{
-		Verifier: v,
-	}
-
-	verifierServ.SetupEchoServer(e)
-
-	go func() {
-		if err := e.Start(":1323"); err != nil {
-			t.Fatal(err)
+func TestSystem(t *testing.T) {
+	var period atomic.Int64
+	period.Store(100)
+	previous := utils.Period
+	utils.Period = period.Load
+	t.Cleanup(func() { utils.Period = previous })
+	gsk, gpk := testutil.PrepareKeys(t)
+	g, err := gm.Default[string](gsk.Bytes(), &gm.DBConfig{Type: "sqlite3", Config: "file:http-test?mode=memory&cache=shared&_fk=1"})
+	require.NoError(t, err)
+	t.Cleanup(g.DB.Close)
+	gmServ := gmserv.GMServer[string]{GM: g, AuthToken: func(req *core.JoinRequest[string]) (string, error) { return req.Option, nil }}
+	gmEcho := echo.New()
+	gmServ.SetupEchoServer(gmEcho)
+	gmEcho.GET("/revoke", func(c echo.Context) error {
+		var sig core.Signature
+		if err := codec.UnmarshalBase64(c.QueryParam("signature"), &sig); err != nil {
+			return err
 		}
-	}()
+		now := int(period.Load())
+		if _, err := g.DB.Client.Revocation.Create().SetNym(sig.Signature.Commit.Nym.Bytes()).
+			SetSignedPeriod(now).SetRevokedPeriod(now).Save(*g.DB.Ctx); err != nil {
+			return err
+		}
+		auth, err := g.PrecomputesForToday(int64(now), true)
+		if err != nil {
+			return err
+		}
+		buf, err := codec.Marshal(auth)
+		if err != nil {
+			return err
+		}
+		return c.Blob(http.StatusOK, "application/octet-stream", buf)
+	})
+	gmHTTP := httptest.NewServer(gmEcho)
+	t.Cleanup(gmHTTP.Close)
+	vk, err := load.LoadBasicGroupManagerKey("sign")
+	require.NoError(t, err)
+	verifierServ := verifier.NewVerifierServer(&coreverifier.Verifier{GroupPublicKey: gpk, VerifyingKey: vk}, gmHTTP.URL+gmserv.AUTH_PRECOMPUTES_PATH)
+	verifierEcho := echo.New()
+	verifierServ.SetupEchoServer(verifierEcho)
+	verifierHTTP := httptest.NewServer(verifierEcho)
+	t.Cleanup(verifierHTTP.Close)
 
-	time.Sleep(SLEEP_TIME * time.Second)
+	alice, err := signer.RequestJoin("alice", gmHTTP.URL+gmserv.ISSUE_CREDENTIAL_PATH)
+	require.NoError(t, err)
+	bob, err := signer.RequestJoin("bob", gmHTTP.URL+gmserv.ISSUE_CREDENTIAL_PATH)
+	require.NoError(t, err)
+	_, err = signer.RequestJoin("alice", gmHTTP.URL+gmserv.ISSUE_CREDENTIAL_PATH)
+	require.Error(t, err)
+	publicKey, err := signer.FetchGroupPublicKey(gmHTTP.URL + gmserv.GROUP_PUBLIC_KEY_PATH)
+	require.NoError(t, err)
+	require.Equal(t, gpk.Bytes(), publicKey)
+	_, err = signer.Sign([]byte("hello"), 1, alice, publicKey, verifierHTTP.URL+"/verify", gmHTTP.URL)
+	require.NoError(t, err)
+	list, err := g.QueryAuthRL(period.Load())
+	require.NoError(t, err)
+	proofs, err := coresigner.Sync(alice, publicKey, *list, nil)
+	require.NoError(t, err)
+	raw, err := coresigner.Sign([]byte("revoke me"), 1, alice, publicKey, proofs)
+	require.NoError(t, err)
+	var sig core.Signature
+	require.NoError(t, codec.Unmarshal(raw, &sig))
+	encoded, err := codec.MarshalBase64(&sig)
+	require.NoError(t, err)
+	_, err = clientutils.FetchBinaryWithGET(verifierHTTP.URL + "/revoke?period=100&signature=" + url.QueryEscape(encoded))
+	require.NoError(t, err)
+	_, err = clientutils.FetchBinaryWithGET(verifierHTTP.URL + "/verify?signature=" + url.QueryEscape(encoded))
+	require.Error(t, err)
+	_, err = signer.Sign([]byte("hello"), 2, alice, publicKey, verifierHTTP.URL+"/verify", gmHTTP.URL)
+	require.Error(t, err)
+	_, err = signer.Sign([]byte("hello"), 2, bob, publicKey, verifierHTTP.URL+"/verify", gmHTTP.URL)
+	require.NoError(t, err)
+	require.NoError(t, debug.RevokeFromCSV(&gmServ, strings.NewReader("k,count\n1,5\n2,4\n"), period.Load()+1))
+	_, err = signer.Sign([]byte("after CSV revocation"), 2, bob, publicKey, verifierHTTP.URL+"/verify", gmHTTP.URL)
+	require.NoError(t, err)
 
-	s1, err := signer.RequestJoin("", "http://localhost:1323/issue-credential")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	s2, err := signer.RequestJoin("2", "http://localhost:1323/issue-credential")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	ns, err := signer.RequestJoin("", "http://localhost:1323/issue-credential")
-	if err == nil {
-		t.Fatal(ns, err)
-	}
-
-	gpk2, err := signer.FetchGroupPublicKey("http://localhost:1323/group-public-key")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = signer.Sign([]byte("aaa"), 2, s1, gpk2, "http://localhost:1323/verify")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	passDay()
-	rlBuf, err := signer.FetchRevocationList(s1, "http://localhost:1323/revocation-list")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	s12, err := signer.RequestUpdate(s1, rlBuf, gpk2, "http://localhost:1323/update-credential")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = signer.RequestUpdate(s2, rlBuf, gpk2, "http://localhost:1323/update-credential")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	ns, err = signer.RequestUpdate(s1, rlBuf, gpk2, "http://localhost:1323/update-credential")
-	if err != nil {
-		t.Fatal(ns, err)
-	}
-
-	if !bytes.Equal(s12, ns) {
-		t.Fatal(ns, s12, ns)
-	}
-
-	passDay()
-	rlBuf3, err := signer.FetchRevocationList(s12, "http://localhost:1323/revocation-list")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = signer.RequestUpdate(s12, rlBuf3, gpk2, "http://localhost:1323/update-credential")
-	if err != nil {
-		t.Fatal(err)
-	}
+	period.Store(101)
+	aliceUpdated, err := signer.RequestUpdate(alice, publicKey, gmHTTP.URL+gmserv.UPDATE_CREDENTIAL_PATH)
+	require.NoError(t, err)
+	_, err = signer.RequestUpdate(aliceUpdated, publicKey, gmHTTP.URL+gmserv.UPDATE_CREDENTIAL_PATH)
+	require.Error(t, err)
+	updated, err := signer.RequestUpdate(bob, publicKey, gmHTTP.URL+gmserv.UPDATE_CREDENTIAL_PATH)
+	require.NoError(t, err)
+	repeated, err := signer.RequestUpdate(bob, publicKey, gmHTTP.URL+gmserv.UPDATE_CREDENTIAL_PATH)
+	require.NoError(t, err)
+	require.Equal(t, updated, repeated)
+	_, err = signer.Sign([]byte("new period"), 2, updated, publicKey, verifierHTTP.URL+"/verify", gmHTTP.URL)
+	require.NoError(t, err)
+	period.Store(102)
+	_, err = signer.RequestUpdate(updated, publicKey, gmHTTP.URL+gmserv.UPDATE_CREDENTIAL_PATH)
+	require.NoError(t, err)
 }

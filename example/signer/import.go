@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/akakou/zk-ban-system/core"
 	"github.com/akakou/zk-ban/dump"
 	"github.com/akakou/zk-ban/load"
 	"github.com/spf13/cobra"
@@ -14,6 +15,7 @@ var importCmd = &cobra.Command{
 
 		load.ReDumpUserKey("", "join")
 		load.ReDumpUserKey("", "sign")
-		load.ReDumpUserKey("sample", "update")
+		load.ReDumpUserKey("", "update")
+		load.ReDumpUserKey(core.SyncKeyName, "sync")
 	},
 }

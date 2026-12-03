@@ -3,40 +3,32 @@ package signer
 import (
 	zkban "github.com/akakou/zk-ban"
 	"github.com/akakou/zk-ban-system/core"
-	"github.com/akakou/zk-ban-system/utils"
 	"github.com/akakou/zk-ban-system/utils/codec"
 	"github.com/akakou/zk-ban/load"
-	"github.com/akakou/zk-ban/primitives"
-	"github.com/akakou/zk-ban/snark"
 	zkbanw "github.com/akakou/zk-ban/witness"
-	"github.com/consensys/gnark/backend/groth16"
 )
 
-func RequestUpdate(rl, signer []byte, now int64, gpk []byte) ([]byte, error) {
-	var rlObj core.RevocationList
-	err := codec.Unmarshal(rl, &rlObj)
+func RequestUpdate(signer []byte, after int64, gpk []byte, proofs []*zkban.SyncProof) ([]byte, error) {
+	prover, err := load.LoadUserBasicKey("update")
 	if err != nil {
 		return nil, err
 	}
-	// fmt.Println("rl: %v\n", (*rlObj.List)[29].Nyms)
-
-	prover, err := load.LoadUserKey(rlObj.KeyName, "update")
+	state, err := LoadState(signer, after-1)
 	if err != nil {
 		return nil, err
 	}
-
-	var signerObj zkbanw.Signer
-	err = codec.Unmarshal(signer, &signerObj)
-	if err != nil {
-		return nil, err
-	}
+	signerObj := state.witness()
 
 	gpkObj, err := zkbanw.GroupPublicKeyFromBytes(gpk)
 	if err != nil {
 		return nil, err
 	}
 
-	coreReq, err := zkban.RequestUpdate(now, &signerObj, *rlObj.List, gpkObj, prover)
+	syncKey, err := core.LoadSyncKey(gpkObj)
+	if err != nil {
+		return nil, err
+	}
+	coreReq, err := zkban.RequestUpdate(after, signerObj, gpkObj, prover, proofs, syncKey)
 	if err != nil {
 		return nil, err
 	}
@@ -46,23 +38,16 @@ func RequestUpdate(rl, signer []byte, now int64, gpk []byte) ([]byte, error) {
 		UpdateRequest: coreReq,
 	}
 
-	reqBytes, err := codec.Marshal(req)
-	if err != nil {
-		return nil, err
-	}
-
-	return reqBytes, nil
+	return codec.Marshal(req)
 }
 
-func RequestCheckUpdateIsExist(signer []byte, now int64) ([]byte, error) {
-	var signerObj zkbanw.Signer
-	err := codec.Unmarshal(signer, &signerObj)
+func RequestCheckUpdateIsExist(signer []byte, after int64) ([]byte, error) {
+	signerObj, err := LoadState(signer, after-1)
 	if err != nil {
 		return nil, err
 	}
 
-	nextPeriod := utils.Period()
-	nextPublicKey, err := signerObj.UserSecretKey.PublicKey(nextPeriod)
+	nextPublicKey, err := signerObj.UserSecretKey.PublicKey(after)
 	if err != nil {
 		return nil, err
 	}
@@ -71,17 +56,8 @@ func RequestCheckUpdateIsExist(signer []byte, now int64) ([]byte, error) {
 		Before: signerObj.Period,
 		UpdateRequest: &zkban.UpdateRequest{
 			PublicKey: nextPublicKey,
-			UpdateTicket: &zkbanw.OneTimeTicket{
-				Number: primitives.NewBigInt(0),
-			},
-			Proof: groth16.NewProof(snark.EcCurve),
 		},
 	}
 
-	reqBytes, err := codec.Marshal(req)
-	if err != nil {
-		return nil, err
-	}
-
-	return reqBytes, nil
+	return codec.Marshal(req)
 }

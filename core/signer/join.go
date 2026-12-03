@@ -48,20 +48,19 @@ func RequestJoin[T any](now int64, option T) ([]byte, []byte, error) {
 }
 
 func SetCredential(cred []byte, period int64, signer []byte) ([]byte, error) {
-	signerObj := zkbanw.Signer{}
-	err := codec.Unmarshal(signer, &signerObj)
-
+	signerObj, err := LoadState(signer, period-1)
 	if err != nil {
 		return nil, err
 	}
 
-	signerObj.Credential.Signature = cred
-	signerObj.Period = period
-
-	signerBytes, err := codec.Marshal(signerObj)
-	if err != nil {
-		return nil, err
+	credential := &zkbanw.Credential{Signature: cred}
+	if period == signerObj.Period+1 {
+		signerObj.NextCredential = credential
+	} else {
+		signerObj.Credential = credential
+		signerObj.Period = period
+		signerObj.NextCredential = nil
 	}
 
-	return signerBytes, nil
+	return codec.Marshal(signerObj)
 }

@@ -41,15 +41,20 @@ func init() {
 	// Cobra also supports local flags, which will only run
 	// when this action is called directly.
 	rootCmd.AddCommand(importCmd)
+	rootCmd.AddCommand(downloadCmd)
 	rootCmd.AddCommand(joinCmd)
 	rootCmd.AddCommand(signCmd)
 	rootCmd.AddCommand(updateCmd)
+	rootCmd.AddCommand(switchCmd)
 	rootCmd.AddCommand(daemonCmd)
 
 	importCmd.Flags().StringVar(&KeyPath, "keyPath", DEFAULT_KEY_PATH, "Path of proving keys in zk-SNAKR")
+	downloadCmd.Flags().StringVar(&KeyPath, "keyPath", DEFAULT_KEY_PATH, "Directory to save proving keys")
+	downloadCmd.Flags().StringVar(&gmBase, "base", "http://localhost:8080", "GM's base URL")
 	joinCmd.Flags().StringVar(&KeyPath, "keyPath", DEFAULT_KEY_PATH, "Path of proving keys in zk-SNAKR")
 	signCmd.Flags().StringVar(&KeyPath, "keyPath", DEFAULT_KEY_PATH, "Path of proving keys in zk-SNAKR")
 	updateCmd.Flags().StringVar(&KeyPath, "keyPath", DEFAULT_KEY_PATH, "Path of proving keys in zk-SNAKR")
+	switchCmd.Flags().StringVar(&KeyPath, "keyPath", DEFAULT_KEY_PATH, "Path of proving keys in zk-SNAKR")
 	daemonCmd.Flags().StringVar(&KeyPath, "keyPath", DEFAULT_KEY_PATH, "Path of proving keys in zk-SNAKR")
 
 	joinCmd.Flags().StringVar(&idToken, "token", "", "ID Token of Firebase")
@@ -59,11 +64,14 @@ func init() {
 	signCmd.Flags().StringVar(&message, "message", "", "Message")
 	signCmd.Flags().Int64Var(&count, "count", 0, "Count")
 	signCmd.Flags().StringVar(&verifierURL, "url", "http://localhost:8000/verify", "Verifier's URL")
+	signCmd.Flags().StringVar(&gmBase, "base", "http://localhost:8080", "GM's base URL")
 	signCmd.MarkFlagRequired("message")
 	signCmd.MarkFlagRequired("count")
 
 	updateCmd.Flags().StringVar(&gmBase, "base", "http://localhost:8080", "GM's base URL")
+	switchCmd.Flags().StringVar(&gmBase, "base", "http://localhost:8080", "GM's base URL")
 
 	daemonCmd.Flags().StringVar(&gmBase, "base", "http://localhost:8080", "GM's base URL")
-	daemonCmd.Flags().Int64Var(&periodLength, "period_len", int64(time.Minute/2), "Period Length")
+	daemonCmd.Flags().Int64Var(&periodLength, "period_len", int64(DEFAULT_PERIOD_LENGTH), "Period length in nanoseconds (must match GM)")
+	daemonCmd.Flags().DurationVar(&updateInterval, "update_interval", 10*time.Second, "Maximum random wait between credential updates")
 }
