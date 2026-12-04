@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strconv"
 
 	"github.com/akakou/zk-ban-system/core"
 	"github.com/akakou/zk-ban-system/example/gm/debug"
@@ -23,19 +24,28 @@ func authToken() func(t *core.JoinRequest[string]) (string, error) {
 
 func setupEchoServer(e *echo.Echo, gmServ *serv.GMServer[string]) {
 	gmServ.SetupEchoServer(e)
-	period := utils.Period()
-	file, err := os.Open("debug/sample.csv")
-	if err != nil {
+	service := os.Getenv("GM_DEBUG_SERVICE")
+	if service == "" {
+		service = "twitch"
+	}
+	expansion := 6.51
+	if value := os.Getenv("GM_DEBUG_E"); value != "" {
+		var err error
+		expansion, err = strconv.ParseFloat(value, 64)
+		if err != nil {
+			log.Fatal(err)
+		}
+	}
+	benchmark := &debug.Benchmark{GM: gmServ, Service: service, Expansion: expansion}
+	if err := benchmark.Refresh(utils.Period()); err != nil {
 		log.Fatal(err)
 	}
-	defer file.Close()
-	if err := debug.RevokeHistoryFromCSV(gmServ, file, period); err != nil {
-		log.Fatal(err)
-	}
-	log.Printf("CSV revocation history ready for %d offline periods", debug.OfflinePeriods)
-	e.POST("/debug/issue-credential", debug.IssueOfflineCredentialEndpoint(gmServ))
+	e.Use(benchmark.Middleware)
+	e.POST("/debug/issue-credential", benchmark.Issue)
+	e.GET("/debug/history", benchmark.Snapshot)
+	e.GET("/debug/benchmark", benchmark.Snapshot)
 	go func() {
-		if err := debug.RunRevocationDaemon(context.Background(), gmServ, "debug/sample.csv", period+1); err != nil {
+		if err := benchmark.Run(context.Background()); err != nil {
 			log.Fatal(err)
 		}
 	}()

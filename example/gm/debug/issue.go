@@ -2,53 +2,48 @@ package debug
 
 import (
 	"encoding/base64"
+	"log"
 	"net/http"
 	"strconv"
 
 	"github.com/akakou/zk-ban-system/core"
 	"github.com/akakou/zk-ban-system/core/signer"
 	serv "github.com/akakou/zk-ban-system/serv/gm"
-	"github.com/akakou/zk-ban-system/utils"
 	"github.com/akakou/zk-ban-system/utils/codec"
+	"github.com/akakou/zk-ban/bench"
 	"github.com/labstack/echo/v4"
 )
 
-func IssueOfflineCredentialEndpoint(gmServ *serv.GMServer[string]) echo.HandlerFunc {
-	return func(c echo.Context) error {
-		now := utils.Period()
-		offlinePeriods := OfflinePeriods
-		if value := c.QueryParam("D"); value != "" {
-			var err error
-			offlinePeriods, err = strconv.ParseInt(value, 10, 64)
-			if err != nil {
-				return echo.NewHTTPError(http.StatusBadRequest, "D must be a non-negative integer")
-			}
-		}
-		if offlinePeriods < 0 || offlinePeriods > now {
-			return echo.NewHTTPError(http.StatusBadRequest, "D must be between 0 and the current period")
-		}
-		period := now - offlinePeriods
-		request, state, err := signer.RequestJoin(period, "")
-		if err != nil {
-			return err
-		}
-		var req core.JoinRequest[string]
-		if err := codec.Unmarshal(request, &req); err != nil {
-			return err
-		}
-		credential, err := gmServ.GM.IssueCredential(req.JoinRequest.UserPublicKey.Number.String(), &req, period)
-		if err != nil {
-			return err
-		}
-		raw, err := base64.URLEncoding.DecodeString(credential)
-		if err != nil {
-			return err
-		}
-		state, err = signer.SetCredential(raw, period, state)
-		if err != nil {
-			return err
-		}
-		c.Response().Header().Set("Cache-Control", "no-store")
-		return c.Blob(http.StatusOK, "application/octet-stream", state)
+func IssueOfflineCredential(gmServ *serv.GMServer[string], c echo.Context, target bench.Setting, now int64) error {
+	metrics, err := CheckBenchmarkList(gmServ, target, now)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, err.Error())
 	}
+	period := now - int64(target.D)
+	request, state, err := signer.RequestJoin(period, "")
+	if err != nil {
+		return err
+	}
+	var req core.JoinRequest[string]
+	if err := codec.Unmarshal(request, &req); err != nil {
+		return err
+	}
+	credential, err := gmServ.GM.IssueCredential(req.JoinRequest.UserPublicKey.Number.String(), &req, period)
+	if err != nil {
+		return err
+	}
+	raw, err := base64.URLEncoding.DecodeString(credential)
+	if err != nil {
+		return err
+	}
+	state, err = signer.SetCredential(raw, period, state)
+	if err != nil {
+		return err
+	}
+	c.Response().Header().Set("Cache-Control", "no-store")
+	c.Response().Header().Set("X-Debug-Replay-E", strconv.FormatFloat(target.E, 'g', -1, 64))
+	c.Response().Header().Set("X-Debug-T", strconv.Itoa(metrics.T))
+	c.Response().Header().Set("X-Debug-Delta-L", strconv.Itoa(metrics.DeltaL))
+	log.Printf("offline credential: E=%g period=%d D=%d T=%d ΔL=%d", target.E, now, target.D, metrics.T, metrics.DeltaL)
+	return c.Blob(http.StatusOK, "application/octet-stream", state)
 }
