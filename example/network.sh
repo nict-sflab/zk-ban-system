@@ -1,49 +1,53 @@
 #!/bin/bash
 set -e
 
-IF="enp0s20f0u4i1"
-IFB="ifb_usb"
+IF="lo"
+PORT="8080"
 
 DELAY="12ms"
+UPLOAD="13.99mbit"
+DOWNLOAD="110.41mbit"
 
-sudo modprobe ifb
 sudo modprobe sch_netem
 
-sudo ip link add name "$IFB" type ifb
-sudo ip link set "$IFB" up
+# 1:1 通常通信
+# 1:2 Android -> PC
+# 1:3 PC -> Android
+sudo tc qdisc add dev "$IF" root handle 1: \
+    prio bands 3 \
+    priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
 
 cleanup() {
     sudo tc qdisc del dev "$IF" root 2>/dev/null || true
-    sudo tc qdisc del dev "$IF" ingress 2>/dev/null || true
-    sudo ip link delete "$IFB" 2>/dev/null || true
 }
 trap cleanup EXIT
 
-# Upload: 13.99 Mbps
-sudo tc qdisc replace dev "$IF" root handle 1: \
-    htb default 10
+# Upload: Android -> PC
+sudo tc qdisc add dev "$IF" parent 1:2 handle 20: \
+    netem delay "$DELAY" rate "$UPLOAD"
 
-sudo tc class replace dev "$IF" parent 1: classid 1:10 \
-    htb rate 13.99mbit ceil 13.99mbit burst 256kb
+# Download: PC -> Android
+sudo tc qdisc add dev "$IF" parent 1:3 handle 30: \
+    netem delay "$DELAY" rate "$DOWNLOAD"
 
-sudo tc qdisc replace dev "$IF" parent 1:10 handle 10: \
-    netem delay "$DELAY"
+# IPv4 / IPv6
+PRIO=10
 
-# Download: 110.41 Mbps
-sudo tc qdisc replace dev "$IFB" root handle 2: \
-    htb default 10
+for PROTO in ip ipv6; do
+    sudo tc filter add dev "$IF" parent 1: \
+        protocol "$PROTO" prio "$PRIO" \
+        flower ip_proto tcp dst_port "$PORT" \
+        flowid 1:2
 
-sudo tc class replace dev "$IFB" parent 2: classid 2:10 \
-    htb rate 110.41mbit ceil 110.41mbit burst 256kb
+    PRIO=$((PRIO + 1))
 
-sudo tc qdisc replace dev "$IFB" parent 2:10 handle 20: \
-    netem delay "$DELAY"
+    sudo tc filter add dev "$IF" parent 1: \
+        protocol "$PROTO" prio "$PRIO" \
+        flower ip_proto tcp src_port "$PORT" \
+        flowid 1:3
 
-sudo tc qdisc add dev "$IF" handle ffff: ingress
-
-sudo tc filter add dev "$IF" parent ffff: \
-    protocol all matchall \
-    action mirred egress redirect dev "$IFB"
+    PRIO=$((PRIO + 1))
+done
 
 echo "Network shaping enabled"
 echo "Download: 110.41 Mbps"
